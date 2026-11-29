@@ -7,6 +7,8 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from marketmind.inference import ModelService
+from marketmind.live_data import read_live_status, refresh_live_data
+from marketmind.pipeline import DATA_DIR
 
 app = FastAPI(
     title="MarketMind Market Risk API",
@@ -45,6 +47,20 @@ def health() -> dict[str, str]:
     return {"status": "ok", "service": "MarketMind"}
 
 
+@app.get("/data-status")
+def data_status() -> dict:
+    status = read_live_status()
+    if status.get("status") == "not_configured":
+        return refresh_data()
+    return status
+
+
+@app.post("/refresh-data")
+def refresh_data() -> dict:
+    """Manually request provider refresh without failing when some symbols are unavailable."""
+    return refresh_live_data(DATA_DIR)
+
+
 @app.get("/predict-risk")
 def predict_risk() -> dict:
     return get_model_service().risk_response()
@@ -80,4 +96,9 @@ def model_performance() -> dict:
 
 @app.get("/market-overview")
 def market_overview() -> dict:
-    return get_model_service().market_overview()
+    service = get_model_service()
+    overview = service.market_overview()
+    if not hasattr(service, "_live_status"):
+        service.snapshot()
+    overview["data_status"] = getattr(service, "_live_status", read_live_status())
+    return overview

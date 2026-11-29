@@ -147,7 +147,8 @@
     <string name="settings_connection_url_label">Backend Base URL</string>
     <string name="settings_connection_url_hint">http://10.0.2.2:8000/</string>
     <string name="settings_refresh_section">Data Refresh Settings</string>
-    <string name="settings_auto_refresh">Background Auto-Refresh</string>
+    <string name="settings_auto_refresh">Auto-Refresh While Open</string>
+    <string name="settings_auto_refresh_desc">Refresh dashboard, portfolio, and analytics every minute while a screen is open</string>
     <string name="settings_demo_mode">Demo / Offline Data Mode</string>
     <string name="settings_demo_mode_desc">Show sample market predictions instead of live backend outputs</string>
     <string name="settings_app_info">Application Details</string>

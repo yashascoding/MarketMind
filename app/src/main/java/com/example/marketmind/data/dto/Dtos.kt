@@ -55,7 +55,16 @@ data class AllocationItemDto(
  */
 data class MarketOverviewDto(
     @SerializedName("assets") val assets: List<AssetItemDto>? = null,
-    @SerializedName("timestamp") val timestamp: String? = null
+    @SerializedName("timestamp") val timestamp: String? = null,
+    @SerializedName("data_status") val dataStatus: DataStatusDto? = null
+)
+
+data class DataStatusDto(
+    @SerializedName("source") val source: String? = null,
+    @SerializedName("status") val status: String? = null,
+    @SerializedName("last_success_utc") val lastSuccessUtc: String? = null,
+    @SerializedName("latest_market_date") val latestMarketDate: String? = null,
+    @SerializedName("error") val error: String? = null
 )
 
 data class AssetItemDto(

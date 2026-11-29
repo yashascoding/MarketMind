@@ -30,6 +30,14 @@ data class MarketAsset(
     val category: String = "Indices"
 )
 
+data class MarketDataStatus(
+    val source: String?,
+    val status: String?,
+    val lastSuccessUtc: String?,
+    val latestMarketDate: String?,
+    val error: String?
+)
+
 data class PortfolioAllocation(
     val assetId: String,
     val assetName: String,

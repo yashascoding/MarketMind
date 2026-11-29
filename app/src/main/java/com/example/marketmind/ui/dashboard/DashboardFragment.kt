@@ -128,6 +128,7 @@ class DashboardFragment : Fragment() {
                         handleOverviewState(state)
                     }
                 }
+
             }
         }
     }
@@ -168,6 +169,14 @@ class DashboardFragment : Fragment() {
                     getString(R.string.last_updated, risk.asOfTimestamp)
                 }
                 binding.tvLastUpdated.text = asOfText
+                viewModel.dataStatus.value?.let { status ->
+                    val freshness = status.latestMarketDate ?: status.lastSuccessUtc ?: "unknown"
+                    binding.tvLastUpdated.text = when (status.status) {
+                        "ok" -> "Market data · $freshness"
+                        "partial" -> "Partial market data · $freshness"
+                        else -> "Cached market data · $freshness"
+                    }
+                }
             }
             is UiState.Empty -> {
                 binding.skeletonView.containerSkeletonDashboard.visibility = View.GONE

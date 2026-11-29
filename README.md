@@ -24,6 +24,32 @@ python -m unittest discover -s tests
 
 Training writes model files and feature/label/training metadata under `models/`, and the inspection report, engineered feature/label table, metrics, out-of-sample predictions, backtest series, and plots under `reports/`. Run the training command again after replacing/updating source CSVs. No model is retrained when the API receives a request.
 
+## Quick start and demonstration
+
+The checked-in model artifacts and evaluation reports are already present. A fresh install can use them directly; retrain only if you update the source data or training code.
+
+The API now attempts a best-effort refresh of daily quotes from Yahoo Finance through `yfinance` before model inference, merges successful observations into the local CSV history, and retains the previous local data when an individual symbol is unavailable. This is delayed/end-of-day data with provider-specific availability, not an exchange-grade streaming feed. `POST /refresh-data` triggers a manual refresh; `GET /data-status` describes the last attempt and per-symbol errors. Android's Auto-Refresh setting polls the API every minute while its Dashboard, Portfolio, or Analytics screen is open; it does not run as a background service after the app is closed.
+
+1. Create/activate the Python 3.12+ virtual environment and install `requirements.txt` as above.
+2. From the repository root, start the API with `python -m uvicorn marketmind.api:app --host 0.0.0.0 --port 8000`.
+3. Open `http://127.0.0.1:8000/docs` in a browser. Try `/health`, `/predict-risk`, `/market-regime`, `/portfolio-recommend`, and `/analytics`. For a portfolio comparison, POST `{"nifty50": 60, "gold": 20, "bonds": 20}` to `/portfolio-recommendation`.
+4. Build/install the Android debug app from Android Studio (or `./gradlew :app:assembleDebug`). In Settings, use `http://10.0.2.2:8000/` for the standard Android emulator when the API runs on the same computer. A physical phone needs the computer's LAN IP and both devices on the same network; allow the port through the computer firewall.
+5. For a quick UI-only presentation without a running API, choose **Demo Mode** explicitly in app Settings or use the **Continue as guest/demo** entry on the sign-in screen. Demo values are sample values, not model predictions.
+
+To present the project, show the API's Swagger workflow, then the Android dashboard risk score and regime, portfolio comparison, and historical analytics. Explain that these are research estimates, the risk score is uncalibrated, and the test-period model portfolio returned less than the fixed benchmark in the current report. Reports and charts are in `reports/`.
+
+## Credentials and external setup
+
+- **No market-data API key is currently required at runtime.** The model and API use the included CSVs and artifacts. The download scripts are optional and depend on their data sources staying available.
+- **Firebase configuration is optional for the guest/demo and backend market screens.** To demonstrate email/password or Google sign-in, create a Firebase project, register package `com.example.marketmind`, enable those sign-in providers, add the debug/release SHA-1 as appropriate, then put the downloaded `google-services.json` in `app/`. Never commit this file if it contains project configuration you want private; it is ignored by git.
+- No backend API key/authentication is implemented. Do not expose the API publicly with private data or assume Firebase login protects it. For a public deployment, add server-side authentication and HTTPS first.
+
+## Current implementation status
+
+Implemented locally: multi-source CSV alignment/audit and feature generation; future-risk labels and chronological evaluation; baseline, LSTM, and HMM training/inference artifacts; portfolio allocation policy; transaction-cost-aware test backtest and reports; FastAPI endpoints; Android dashboard, portfolio, analytics, settings, Retrofit integration, cache/error states, and optional Firebase sign-in.
+
+Remaining for a complete real-device submission: configure Firebase only if showing account sign-in; build and install the APK in the intended environment; run the Python and Android test suites in an environment with the required dependencies/SDK; capture screenshots and prepare a presentation. Android app identity still uses the placeholder package `com.example.marketmind`. The quote provider may limit or omit symbols, and the app must show its data timestamp/status; a production real-time feed would require a licensed provider. The API has no user authentication, and model performance is weak for precision (12.3% on the reported test period) with many false alerts, so present it as a research prototype rather than a dependable crisis warning service.
+
 ## Method
 
 Features for all 15 sources include percentage and log returns, 7/30-session annualized volatility, 50/200-session moving-average ratios, drawdowns, and 30-session NIFTY cross-asset correlations. India VIX, US VIX, and US 10-year yield levels are included, along with cross-asset aggregate return and volatility for the HMM. Full rolling lookbacks are required. Missing feature values are median-imputed with explicit missingness indicators; the evaluation imputer and scaler are fit only on training dates and persisted for matching inference preprocessing.
@@ -52,6 +78,8 @@ Endpoints:
 - `GET /analytics`
 - `GET /model-performance`
 - `GET /market-overview`
+- `GET /data-status`
+- `POST /refresh-data`
 
 The GET portfolio endpoint uses a disclosed 60/20/20 benchmark as its comparison baseline, not a claim about a user's actual holdings. The Android app defaults to live backend mode; sample data is available only when Demo Mode is explicitly enabled. Set the backend URL in Settings (Android emulator default: `http://10.0.2.2:8000/`).
 

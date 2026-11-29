@@ -8,6 +8,8 @@ import com.example.marketmind.data.repository.MarketRepositoryImpl
 import com.example.marketmind.domain.model.MarketAsset
 import com.example.marketmind.domain.model.RegimeData
 import com.example.marketmind.domain.model.RiskData
+import com.example.marketmind.domain.model.MarketDataStatus
+import com.example.marketmind.domain.mapper.MarketMappers
 import com.example.marketmind.ui.common.NetworkMonitor
 import com.example.marketmind.ui.common.UiState
 import kotlinx.coroutines.Job
@@ -17,11 +19,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import com.example.marketmind.data.cache.SettingsDataStore
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
+import com.example.marketmind.data.api.ApiClient
 
 class DashboardViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: MarketRepository = MarketRepositoryImpl(application)
     private val networkMonitor = NetworkMonitor(application)
+    private val settings = SettingsDataStore(application)
 
     private val _riskState = MutableStateFlow<UiState<RiskData>>(UiState.Loading)
     val riskState: StateFlow<UiState<RiskData>> = _riskState.asStateFlow()
@@ -31,6 +40,9 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _overviewState = MutableStateFlow<UiState<List<MarketAsset>>>(UiState.Loading)
     val overviewState: StateFlow<UiState<List<MarketAsset>>> = _overviewState.asStateFlow()
+
+    private val _dataStatus = MutableStateFlow<MarketDataStatus?>(null)
+    val dataStatus: StateFlow<MarketDataStatus?> = _dataStatus.asStateFlow()
 
     private val _selectedCategory = MutableStateFlow("ALL")
     val selectedCategory: StateFlow<String> = _selectedCategory.asStateFlow()
@@ -42,8 +54,20 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
     private var rawOverview: List<MarketAsset> = emptyList()
     private var lastRefreshTime = 0L
 
+    companion object {
+        private const val AUTO_REFRESH_INTERVAL_MS = 60_000L
+    }
+
     init {
         loadData()
+        viewModelScope.launch {
+            settings.autoRefresh.collectLatest { enabled ->
+                if (enabled) while (isActive) {
+                    delay(AUTO_REFRESH_INTERVAL_MS)
+                    refreshData()
+                }
+            }
+        }
     }
 
     fun refreshData() {
@@ -80,6 +104,14 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
                     } else {
                         _overviewState.value = state
                     }
+                }
+            }
+            launch {
+                runCatching {
+                    val baseUrl = settings.baseUrl.first()
+                    ApiClient.createApiService(baseUrl).getDataStatus().body()
+                }.getOrNull()?.let { dto ->
+                    _dataStatus.value = MarketMappers.mapDataStatus(dto)
                 }
             }
         }

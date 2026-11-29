@@ -19,6 +19,7 @@ from marketmind.pipeline import (
 )
 from marketmind.portfolio import allocation_response, choose_allocation
 from marketmind.regimes import causal_hmm_filter
+from marketmind.live_data import read_live_status, refresh_live_data
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_DIR = ROOT / "models"
@@ -57,6 +58,16 @@ class ModelService:
         self.data_dir = data_dir
 
     def snapshot(self) -> dict[str, Any]:
+        # Refresh at most once per process per minute, so multiple Android
+        # endpoint calls do not cause parallel quote downloads per screen.
+        now = datetime.now(timezone.utc).timestamp()
+        last_refresh = getattr(self, "_last_live_refresh", 0.0)
+        if now - last_refresh >= 60:
+            self._live_status = refresh_live_data(self.data_dir)
+            self._last_live_refresh = now
+        live_status = getattr(self, "_live_status", None) or read_live_status(
+            self.data_dir
+        )
         prices = load_aligned_prices(self.data_dir)
         features = engineer_features(prices)
         if len(features) < self.sequence_length:
@@ -96,6 +107,7 @@ class ModelService:
                 for index, value in enumerate(regime_probabilities)
             },
             "history": history,
+            "live_data": live_status,
         }
 
     def _risk_history(
@@ -156,6 +168,7 @@ class ModelService:
             ),
             "timestamp": result["date"].date().isoformat(),
             "history": result["history"],
+            "data_status": result["live_data"],
         }
 
     def regime_response(self) -> dict[str, Any]:
@@ -170,6 +183,7 @@ class ModelService:
             ),
             "timestamp": result["date"].date().isoformat(),
             "probabilities": result["regime_probabilities"],
+            "data_status": result["live_data"],
         }
 
     def portfolio_response(
@@ -197,6 +211,7 @@ class ModelService:
                     else "60/20/20 benchmark assumption; replace with actual holdings"
                 ),
                 "disclaimer": "Model output is a research prototype, not a guaranteed investment recommendation.",
+                "data_status": result["live_data"],
             }
         )
         return response
@@ -230,6 +245,7 @@ class ModelService:
         return {
             "assets": items,
             "timestamp": prices.index[-1].date().isoformat(),
+            "data_status": read_live_status(self.data_dir),
         }
 
     def analytics(self) -> dict[str, Any]:

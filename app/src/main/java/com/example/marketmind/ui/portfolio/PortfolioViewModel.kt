@@ -12,10 +12,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import com.example.marketmind.data.cache.SettingsDataStore
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
 
 class PortfolioViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: MarketRepository = MarketRepositoryImpl(application)
+    private val settings = SettingsDataStore(application)
 
     private val _portfolioState = MutableStateFlow<UiState<PortfolioRecommendation>>(UiState.Loading)
     val portfolioState: StateFlow<UiState<PortfolioRecommendation>> = _portfolioState.asStateFlow()
@@ -27,6 +33,14 @@ class PortfolioViewModel(application: Application) : AndroidViewModel(applicatio
 
     init {
         loadData()
+        viewModelScope.launch {
+            settings.autoRefresh.collectLatest { enabled ->
+                if (enabled) while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+                    delay(60_000L)
+                    refreshData()
+                }
+            }
+        }
     }
 
     fun refreshData() {

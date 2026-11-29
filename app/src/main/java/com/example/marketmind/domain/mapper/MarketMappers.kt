@@ -66,6 +66,10 @@ object MarketMappers {
         }
     }
 
+    fun mapDataStatus(dto: DataStatusDto?): MarketDataStatus? = dto?.let {
+        MarketDataStatus(it.source, it.status, it.lastSuccessUtc, it.latestMarketDate, it.error)
+    }
+
     fun mapPortfolioRecommendation(dto: PortfolioRecommendationDto?): PortfolioRecommendation? {
         if (dto?.allocations == null) return null
         val list = dto.allocations.mapNotNull { item ->

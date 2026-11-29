@@ -18,6 +18,9 @@ interface MarketMindApiService {
     @GET("market-overview")
     suspend fun getMarketOverview(): Response<MarketOverviewDto>
 
+    @GET("data-status")
+    suspend fun getDataStatus(): Response<Map<String, Any>>
+
     @GET("analytics")
     suspend fun getAnalytics(): Response<AnalyticsDto>
 }
