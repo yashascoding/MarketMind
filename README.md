@@ -1,10 +1,20 @@
 # MarketMind research prototype
 
-MarketMind now includes a Python training and inference service alongside the existing Android app. It trains from the local `data/raw/*.csv` files; the source CSVs are not modified. The application is a research prototype, not investment advice or a guarantee of returns.
+MarketMind now includes a Python training and inference service alongside the existing Android app. It trains from the local `backend/data/raw/*.csv` files; the source CSVs are not modified. The application is a research prototype, not investment advice or a guarantee of returns.
+
+## Repository layout
+
+- `android/` - Android application and Gradle configuration.
+- `backend/marketmind/` - FastAPI service and model pipeline.
+- `backend/data/raw/` - Local source market-data CSV files.
+- `backend/models/` - Trained model artifacts.
+- `backend/reports/` - Evaluation reports and charts.
+- `backend/scripts/` - Data download and inspection utilities.
+- `backend/tests/` - Python tests.
 
 ## What data is used
 
-All 15 CSVs in `data/raw/` contribute model features: Brent, DXY, LTGILTBEES, historical gilt-fund NAV, gold futures, GoldBeES, India VIX, NIFTY 50, NIFTY BeES, the 10-year GSec clean-price series, S&P 500, TLT, US 10-year yield, US VIX, and USD/INR. The dataset audit reports each file's schema, dtypes, row counts, date range, duplicates, missing values, and aligned coverage.
+All 15 CSVs in `backend/data/raw/` contribute model features: Brent, DXY, LTGILTBEES, historical gilt-fund NAV, gold futures, GoldBeES, India VIX, NIFTY 50, NIFTY BeES, the 10-year GSec clean-price series, S&P 500, TLT, US 10-year yield, US VIX, and USD/INR. The dataset audit reports each file's schema, dtypes, row counts, date range, duplicates, missing values, and aligned coverage.
 
 NIFTY 50 trading dates are the master calendar, spanning the available observations from 2007 through 2026. Other prices are aligned backward only when the latest quote is at most seven calendar days old. Pre-inception, stale, and unavailable prices remain missing; the pipeline never fabricates a common full history or drops an entire year to force an inner join. Foreign-market closes, USD/INR, and historical gilt-fund NAV features are lagged by one NIFTY session to avoid using information that was not available at the Indian close.
 
@@ -15,6 +25,7 @@ All source datasets are inputs, but they are not interchangeable investments. In
 Use Python 3.12 or newer:
 
 ```powershell
+cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
@@ -22,7 +33,7 @@ python -m marketmind.train
 python -m unittest discover -s tests
 ```
 
-Training writes model files and feature/label/training metadata under `models/`, and the inspection report, engineered feature/label table, metrics, out-of-sample predictions, backtest series, and plots under `reports/`. Run the training command again after replacing/updating source CSVs. No model is retrained when the API receives a request.
+Training writes model files and feature/label/training metadata under `backend/models/`, and the inspection report, engineered feature/label table, metrics, out-of-sample predictions, backtest series, and plots under `backend/reports/`. Run the training command again after replacing/updating source CSVs. No model is retrained when the API receives a request.
 
 ## Method
 
@@ -36,7 +47,7 @@ The portfolio policy maps model outputs to fixed Normal (60/20/20), Cautious (40
 
 ## Run the API
 
-Train models first, then from the repository root:
+Train models first, then from `backend/`:
 
 ```powershell
 python -m uvicorn marketmind.api:app --host 0.0.0.0 --port 8000
@@ -55,14 +66,22 @@ Endpoints:
 
 The GET portfolio endpoint uses a disclosed 60/20/20 benchmark as its comparison baseline, not a claim about a user's actual holdings. The Android app defaults to live backend mode; sample data is available only when Demo Mode is explicitly enabled. Set the backend URL in Settings (Android emulator default: `http://10.0.2.2:8000/`).
 
+For a physical Android phone connected to this development computer by USB, keep the API running and enable ADB port forwarding:
+
+```powershell
+adb reverse tcp:8000 tcp:8000
+```
+
+Debug builds on physical devices translate the untouched emulator default to `http://127.0.0.1:8000/` for this USB-forwarded setup. Emulators continue to use `http://10.0.2.2:8000/`. If you choose a custom URL in Settings, it is used as entered.
+
 ## Android authentication setup
 
 The Android sign-in and account-creation forms use Firebase Authentication with email/password and Google sign-in through Android Credential Manager. In the Firebase console:
 
 1. Register an Android app with package name `com.example.marketmind`.
 2. Enable **Authentication > Sign-in method > Email/Password** and **Google**.
-3. Add the app's SHA-1 signing-certificate fingerprint under **Project settings > General > Your apps**. For the local debug certificate, run `.\gradlew.bat signingReport` from the repository root and use the debug variant's SHA-1.
-4. Download the updated `google-services.json` and place it at `app/google-services.json`. The Google sign-in flow requires the generated Web client ID in this file.
+3. Add the app's SHA-1 signing-certificate fingerprint under **Project settings > General > Your apps**. For the local debug certificate, run `.\android\gradlew.bat -p android signingReport` from the repository root and use the debug variant's SHA-1.
+4. Download the updated `google-services.json` and place it at `android/app/google-services.json`. The Google sign-in flow requires the generated Web client ID in this file.
 
 The Google Services Gradle plugin processes this file during the Android build. Without the Firebase config, the project still builds, but sign-in reports that Firebase or Google sign-in setup is missing.
 
@@ -70,4 +89,4 @@ Firebase Authentication currently gates Android sign-in and signup only. The Fas
 
 ## Evaluation outputs
 
-`reports/training_report.md` and `reports/model_evaluation.json` contain validation and unseen-test metrics, confusion matrices, regime statistics, and backtest results. `reports/test_period_evaluation.png` visualizes unseen test-period returns, risk probability, regimes, and outcomes. Results are generated from local data when training runs; no performance value is hardcoded into the reports or API.
+`backend/reports/training_report.md` and `backend/reports/model_evaluation.json` contain validation and unseen-test metrics, confusion matrices, regime statistics, and backtest results. `backend/reports/test_period_evaluation.png` visualizes unseen test-period returns, risk probability, regimes, and outcomes. Results are generated from local data when training runs; no performance value is hardcoded into the reports or API.
