@@ -5,7 +5,7 @@ import pandas as pd
 import requests
 
 CODE = 100061
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "data" / "raw" / "gilt_fund.csv"
 
 response = requests.get(f"https://api.mfapi.in/mf/{CODE}", timeout=30)
