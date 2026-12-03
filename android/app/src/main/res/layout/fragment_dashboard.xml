@@ -80,17 +80,35 @@
                     android:textColor="@color/text_secondary_dark"
                     tools:text="As of 14:32" />
 
-                <TextView
-                    android:id="@+id/tv_connection_chip"
+                <LinearLayout
+                    android:id="@+id/pill_connection_chip"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="@dimen/spacing_8dp"
                     android:background="@drawable/bg_status_chip"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
                     android:paddingHorizontal="@dimen/spacing_8dp"
-                    android:paddingVertical="@dimen/spacing_2dp"
-                    android:textAppearance="?attr/textAppearanceLabelSmall"
-                    android:textColor="@color/status_online"
-                    tools:text="Connected" />
+                    android:paddingVertical="@dimen/spacing_2dp">
+
+                    <View
+                        android:id="@+id/view_status_dot"
+                        android:layout_width="7dp"
+                        android:layout_height="7dp"
+                        android:layout_marginEnd="5dp"
+                        android:background="@drawable/ic_pulse_dot" />
+
+                    <TextView
+                        android:id="@+id/tv_connection_chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="?attr/textAppearanceLabelSmall"
+                        android:textColor="@color/status_online"
+                        android:textStyle="bold"
+                        tools:text="Connected" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
 
@@ -138,12 +156,14 @@
                 android:padding="@dimen/spacing_16dp">
 
                 <LinearLayout
+                    android:id="@+id/dashboard_cards_container"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
                     <!-- Smart market pulse summary -->
                     <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/card_market_pulse"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="@dimen/spacing_12dp"
@@ -361,19 +381,167 @@
                                 android:textAppearance="?attr/textAppearanceBodyMedium"
                                 android:textColor="@color/text_secondary_dark"
                                 tools:text="@string/regime_desc_volatile" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="14dp"
+                                android:text="@string/regime_posteriors_label"
+                                android:textAppearance="?attr/textAppearanceLabelSmall"
+                                android:textColor="@color/text_muted_dark"
+                                android:textStyle="bold" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:orientation="vertical">
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        android:layout_width="68dp"
+                                        android:layout_height="wrap_content"
+                                        android:text="Calm"
+                                        android:textAppearance="?attr/textAppearanceLabelSmall"
+                                        android:textColor="@color/risk_low" />
+
+                                    <ProgressBar
+                                        android:id="@+id/pb_regime_calm"
+                                        style="?android:attr/progressBarStyleHorizontal"
+                                        android:layout_width="0dp"
+                                        android:layout_height="6dp"
+                                        android:layout_weight="1"
+                                        android:max="100"
+                                        android:progressTint="@color/risk_low"
+                                        android:progressBackgroundTint="@color/surface_elevated_dark" />
+
+                                    <TextView
+                                        android:id="@+id/tv_prob_calm"
+                                        android:layout_width="46dp"
+                                        android:layout_height="wrap_content"
+                                        android:fontFamily="monospace"
+                                        android:gravity="end"
+                                        android:textAppearance="?attr/textAppearanceLabelSmall"
+                                        android:textColor="@color/text_secondary_dark"
+                                        tools:text="9%" />
+                                </LinearLayout>
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="6dp"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        android:layout_width="68dp"
+                                        android:layout_height="wrap_content"
+                                        android:text="Volatile"
+                                        android:textAppearance="?attr/textAppearanceLabelSmall"
+                                        android:textColor="@color/risk_moderate" />
+
+                                    <ProgressBar
+                                        android:id="@+id/pb_regime_volatile"
+                                        style="?android:attr/progressBarStyleHorizontal"
+                                        android:layout_width="0dp"
+                                        android:layout_height="6dp"
+                                        android:layout_weight="1"
+                                        android:max="100"
+                                        android:progressTint="@color/risk_moderate"
+                                        android:progressBackgroundTint="@color/surface_elevated_dark" />
+
+                                    <TextView
+                                        android:id="@+id/tv_prob_volatile"
+                                        android:layout_width="46dp"
+                                        android:layout_height="wrap_content"
+                                        android:fontFamily="monospace"
+                                        android:gravity="end"
+                                        android:textAppearance="?attr/textAppearanceLabelSmall"
+                                        android:textColor="@color/text_secondary_dark"
+                                        tools:text="88%" />
+                                </LinearLayout>
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="6dp"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        android:layout_width="68dp"
+                                        android:layout_height="wrap_content"
+                                        android:text="Bearish"
+                                        android:textAppearance="?attr/textAppearanceLabelSmall"
+                                        android:textColor="@color/risk_high" />
+
+                                    <ProgressBar
+                                        android:id="@+id/pb_regime_bearish"
+                                        style="?android:attr/progressBarStyleHorizontal"
+                                        android:layout_width="0dp"
+                                        android:layout_height="6dp"
+                                        android:layout_weight="1"
+                                        android:max="100"
+                                        android:progressTint="@color/risk_high"
+                                        android:progressBackgroundTint="@color/surface_elevated_dark" />
+
+                                    <TextView
+                                        android:id="@+id/tv_prob_bearish"
+                                        android:layout_width="46dp"
+                                        android:layout_height="wrap_content"
+                                        android:fontFamily="monospace"
+                                        android:gravity="end"
+                                        android:textAppearance="?attr/textAppearanceLabelSmall"
+                                        android:textColor="@color/text_secondary_dark"
+                                        tools:text="3%" />
+                                </LinearLayout>
+                            </LinearLayout>
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_regime_playbook"
+                                style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:paddingHorizontal="0dp"
+                                android:text="@string/regime_playbook_cta"
+                                android:textColor="@color/accent_cyan"
+                                app:icon="@drawable/ic_arrow_forward"
+                                app:iconGravity="textEnd"
+                                app:iconTint="@color/accent_cyan" />
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
 
                     <!-- Section D: Market Overview / Asset Watchlist -->
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/spacing_20dp"
                         android:layout_marginBottom="@dimen/spacing_8dp"
-                        android:text="@string/market_overview_title"
-                        android:textAppearance="?attr/textAppearanceTitleMedium"
-                        android:textColor="@color/text_primary_dark"
-                        android:textStyle="bold" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/market_overview_title"
+                            android:textAppearance="?attr/textAppearanceTitleMedium"
+                            android:textColor="@color/text_primary_dark"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/asset_tap_hint"
+                            android:textAppearance="?attr/textAppearanceLabelSmall"
+                            android:textColor="@color/text_muted_dark" />
+                    </LinearLayout>
 
                     <TextView
                         android:id="@+id/tv_market_breadth"

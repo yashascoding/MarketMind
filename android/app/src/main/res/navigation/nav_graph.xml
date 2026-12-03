@@ -13,6 +13,8 @@
         <action
             android:id="@+id/action_auth_to_dashboard"
             app:destination="@id/navigation_dashboard"
+            app:enterAnim="@anim/nav_enter"
+            app:exitAnim="@anim/nav_exit"
             app:launchSingleTop="true" />
     </fragment>
 
@@ -23,7 +25,18 @@
         tools:layout="@layout/fragment_dashboard">
         <action
             android:id="@+id/action_dashboard_to_settings"
-            app:destination="@id/navigation_settings" />
+            app:destination="@id/navigation_settings"
+            app:enterAnim="@anim/nav_enter"
+            app:exitAnim="@anim/nav_exit"
+            app:popEnterAnim="@anim/nav_pop_enter"
+            app:popExitAnim="@anim/nav_pop_exit" />
+        <action
+            android:id="@+id/action_dashboard_to_regime_guide"
+            app:destination="@id/navigation_regime_guide"
+            app:enterAnim="@anim/nav_enter"
+            app:exitAnim="@anim/nav_exit"
+            app:popEnterAnim="@anim/nav_pop_enter"
+            app:popExitAnim="@anim/nav_pop_exit" />
     </fragment>
 
     <fragment
@@ -39,9 +52,42 @@
         tools:layout="@layout/fragment_analytics" />
 
     <fragment
+        android:id="@+id/navigation_model_lab"
+        android:name="com.example.marketmind.ui.modellab.ModelLabFragment"
+        android:label="@string/nav_model_lab"
+        tools:layout="@layout/fragment_model_lab">
+        <action
+            android:id="@+id/action_model_lab_to_regime_guide"
+            app:destination="@id/navigation_regime_guide"
+            app:enterAnim="@anim/nav_enter"
+            app:exitAnim="@anim/nav_exit"
+            app:popEnterAnim="@anim/nav_pop_enter"
+            app:popExitAnim="@anim/nav_pop_exit" />
+    </fragment>
+
+    <fragment
         android:id="@+id/navigation_settings"
         android:name="com.example.marketmind.ui.settings.SettingsFragment"
         android:label="@string/nav_settings"
-        tools:layout="@layout/fragment_settings" />
+        tools:layout="@layout/fragment_settings">
+        <action
+            android:id="@+id/action_settings_to_regime_guide"
+            app:destination="@id/navigation_regime_guide"
+            app:enterAnim="@anim/nav_enter"
+            app:exitAnim="@anim/nav_exit"
+            app:popEnterAnim="@anim/nav_pop_enter"
+            app:popExitAnim="@anim/nav_pop_exit" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/navigation_regime_guide"
+        android:name="com.example.marketmind.ui.guide.RegimeGuideFragment"
+        android:label="@string/nav_regime_guide"
+        tools:layout="@layout/fragment_regime_guide" />
+
+    <fragment
+        android:id="@+id/navigation_alerts"
+        android:name="com.example.marketmind.ui.alerts.AlertsFragment"
+        android:label="Signal Alerts" />
 
 </navigation>

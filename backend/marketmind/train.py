@@ -26,7 +26,6 @@ from sklearn.metrics import (
     brier_score_loss,
     confusion_matrix,
     fbeta_score,
-    precision_recall_curve,
     precision_score,
     recall_score,
     roc_auc_score,
@@ -51,6 +50,13 @@ from marketmind.pipeline import (
 )
 from marketmind.portfolio import choose_allocation
 from marketmind.regimes import causal_hmm_filter
+from marketmind.risk_policy import (
+    ACTION_PERSISTENCE_SESSIONS,
+    alert_episode_summary,
+    select_fbeta_threshold,
+    select_rolling_thresholds,
+    persistent_alerts,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_DIR = ROOT / "models"
@@ -102,8 +108,19 @@ def _build_lstm(sequence_length: int, feature_count: int, units: int) -> keras.M
     return model
 
 
-def _metrics(labels: np.ndarray, probabilities: np.ndarray, threshold: float) -> dict[str, Any]:
-    predictions = (probabilities >= threshold).astype("int32")
+def _metrics(
+    labels: np.ndarray,
+    probabilities: np.ndarray,
+    threshold: float,
+    predictions: np.ndarray | None = None,
+) -> dict[str, Any]:
+    predictions = (
+        (probabilities >= threshold).astype("int32")
+        if predictions is None
+        else np.asarray(predictions, dtype="int32")
+    )
+    if predictions.shape != labels.shape:
+        raise ValueError("Predictions must align with labels.")
     roc_auc: float | None
     if len(np.unique(labels)) > 1:
         roc_auc = float(roc_auc_score(labels, probabilities))
@@ -130,14 +147,34 @@ def _metrics(labels: np.ndarray, probabilities: np.ndarray, threshold: float) ->
 
 
 def _select_threshold(labels: np.ndarray, probabilities: np.ndarray) -> float:
-    precision, recall, thresholds = precision_recall_curve(labels, probabilities)
-    if len(thresholds) == 0:
-        return 0.5
-    p = precision[:-1]
-    r = recall[:-1]
-    beta_squared = 4.0
-    f2 = (1 + beta_squared) * p * r / (beta_squared * p + r + 1e-12)
-    return float(thresholds[int(np.argmax(f2))])
+    return select_fbeta_threshold(labels, probabilities, beta=2.0)
+
+
+def _add_alert_evaluation_metrics(
+    metrics: dict[str, Any],
+    labels: np.ndarray,
+    predictions: np.ndarray,
+    dates: pd.DatetimeIndex,
+) -> dict[str, Any]:
+    labels = np.asarray(labels, dtype="int32")
+    predictions = np.asarray(predictions, dtype="int32")
+    if len(labels) != len(predictions) or len(labels) != len(dates):
+        raise ValueError("Labels, predictions, and dates must align.")
+    false_alert_sessions = int(np.sum((predictions == 1) & (labels == 0)))
+    elapsed_years = (
+        float((dates[-1] - dates[0]).days) / 365.25 if len(dates) > 1 else 0.0
+    )
+    years = max(elapsed_years, len(labels) / 252.0)
+    episode_summary = alert_episode_summary(labels, predictions)
+    return {
+        **metrics,
+        "false_alert_session_count": false_alert_sessions,
+        "false_alert_sessions_per_year": false_alert_sessions / years if years else 0.0,
+        "false_alert_episodes_per_year": (
+            float(episode_summary["false_alert_episode_count"]) / years if years else 0.0
+        ),
+        **episode_summary,
+    }
 
 
 def _fit_hmm(
@@ -248,16 +285,18 @@ def _strategy_backtest(
     prices: pd.DataFrame,
     test_dates: pd.DatetimeIndex,
     probabilities: np.ndarray,
+    action_alerts: np.ndarray,
     regimes: list[str],
     regime_confidences: np.ndarray,
     risk_threshold: float,
+    action_threshold: float,
 ) -> tuple[dict[str, Any], pd.DataFrame]:
     asset_returns = _portfolio_asset_returns(prices)
     next_returns = asset_returns.shift(-1)
     current = {"nifty50": 60.0, "gold": 20.0, "bonds": 20.0}
     portfolio_rows: list[dict[str, Any]] = []
-    for date, probability, regime, confidence in zip(
-        test_dates, probabilities, regimes, regime_confidences
+    for date, probability, action_alert, regime, confidence in zip(
+        test_dates, probabilities, action_alerts, regimes, regime_confidences
     ):
         if date not in next_returns.index or next_returns.loc[date].isna().any():
             continue
@@ -266,6 +305,7 @@ def _strategy_backtest(
             risk_threshold,
             regime,
             float(confidence),
+            bool(action_alert),
         )
         vector = np.array([weights["nifty50"], weights["gold"], weights["bonds"]]) / 100
         previous = np.array(
@@ -286,6 +326,8 @@ def _strategy_backtest(
                 else date,
                 "risk_probability": float(probability),
                 "risk_prediction": int(probability >= risk_threshold),
+                "action_threshold": action_threshold,
+                "action_alert": bool(action_alert),
                 "regime": regime,
                 "regime_confidence": float(confidence),
                 "strategy": strategy,
@@ -648,14 +690,77 @@ def train_pipeline(
     validation_probability = lstm_model.predict(
         selected["x_validation"], verbose=0
     ).reshape(-1)
-    validation_threshold = _select_threshold(
+    threshold_selection = select_rolling_thresholds(
         selected["y_validation"], validation_probability
     )
+    watch_threshold = threshold_selection.watch_threshold
+    action_threshold = threshold_selection.action_threshold
     test_probability = lstm_model.predict(x_test_seq, verbose=0).reshape(-1)
-    test_metrics = _metrics(y_test_seq, test_probability, validation_threshold)
+    test_action_alerts = persistent_alerts(test_probability, action_threshold)
+    test_metrics = _metrics(y_test_seq, test_probability, watch_threshold)
     validation_metrics = _metrics(
-        selected["y_validation"], validation_probability, validation_threshold
+        selected["y_validation"], validation_probability, watch_threshold
     )
+    validation_mask = threshold_selection.evaluation_mask
+    validation_dates = validation_anchors[validation_mask]
+    validation_rolling_watch_metrics = _add_alert_evaluation_metrics(
+        _metrics(
+            selected["y_validation"][validation_mask],
+            validation_probability[validation_mask],
+            watch_threshold,
+            threshold_selection.watch_predictions[validation_mask],
+        ),
+        selected["y_validation"][validation_mask],
+        threshold_selection.watch_predictions[validation_mask],
+        validation_dates,
+    )
+    validation_rolling_action_metrics = _add_alert_evaluation_metrics(
+        _metrics(
+            selected["y_validation"][validation_mask],
+            validation_probability[validation_mask],
+            action_threshold,
+            threshold_selection.action_predictions[validation_mask],
+        ),
+        selected["y_validation"][validation_mask],
+        threshold_selection.action_predictions[validation_mask],
+        validation_dates,
+    )
+    test_watch_metrics = _add_alert_evaluation_metrics(
+        test_metrics,
+        y_test_seq,
+        (test_probability >= watch_threshold).astype("int32"),
+        test_dates,
+    )
+    test_action_metrics = _add_alert_evaluation_metrics(
+        _metrics(
+            y_test_seq,
+            test_probability,
+            action_threshold,
+            test_action_alerts,
+        ),
+        y_test_seq,
+        test_action_alerts,
+        test_dates,
+    )
+    alert_policy = {
+        "watch_threshold": watch_threshold,
+        "action_threshold": action_threshold,
+        "action_persistence_sessions": ACTION_PERSISTENCE_SESSIONS,
+        "threshold_selection": (
+            "Median of three expanding chronological validation folds; watch uses "
+            "F2 and action uses F0.5, constrained to be no lower than watch."
+        ),
+        "validation_rolling": {
+            "evaluation_fraction": float(validation_mask.mean()),
+            "watch": validation_rolling_watch_metrics,
+            "action": validation_rolling_action_metrics,
+            "fold_thresholds": threshold_selection.fold_thresholds,
+        },
+        "test": {
+            "watch": test_watch_metrics,
+            "action": test_action_metrics,
+        },
+    }
 
     hmm_model, _, state_names, state_stats, hmm_probabilities = _fit_hmm(
         features, train_cutoff
@@ -677,17 +782,26 @@ def train_pipeline(
         prices,
         test_dates,
         test_probability,
+        test_action_alerts,
         regime_names,
         regime_confidences,
-        validation_threshold,
+        watch_threshold,
+        action_threshold,
     )
     prediction_frame = pd.DataFrame(
         {
             "date": test_dates,
             "actual_elevated_risk": y_test_seq,
             "risk_probability": test_probability,
-            "risk_threshold": validation_threshold,
-            "risk_prediction": (test_probability >= validation_threshold).astype(int),
+            "risk_threshold": watch_threshold,
+            "risk_prediction": (test_probability >= watch_threshold).astype(int),
+            "risk_tier": np.where(
+                test_action_alerts,
+                "Action",
+                np.where(test_probability >= watch_threshold, "Watch", "Normal"),
+            ),
+            "action_threshold": action_threshold,
+            "action_alert": test_action_alerts,
             "regime": regime_names,
             "regime_confidence": regime_confidences,
         }
@@ -838,7 +952,7 @@ def train_pipeline(
     }
 
     result: dict[str, Any] = {
-        "model_version": "1.1.0",
+        "model_version": "1.2.0",
         "training_date_utc": datetime.now(timezone.utc).isoformat(),
         "dataset_alignment": dataset_report["alignment"],
         "deployment_training": deployment_training,
@@ -882,8 +996,12 @@ def train_pipeline(
                 }
                 for item in candidates
             ],
-            "decision_threshold": validation_threshold,
+            "decision_threshold": watch_threshold,
+            "watch_threshold": watch_threshold,
+            "action_threshold": action_threshold,
+            "action_persistence_sessions": ACTION_PERSISTENCE_SESSIONS,
         },
+        "alert_policy": alert_policy,
         "model_comparison": model_comparison,
         "hmm": {
             "components": 3,
@@ -928,7 +1046,10 @@ def train_pipeline(
     np.savez(
         model_dir / "training_config.npz",
         sequence_length=sequence_length,
-        decision_threshold=validation_threshold,
+        decision_threshold=watch_threshold,
+        watch_threshold=watch_threshold,
+        action_threshold=action_threshold,
+        action_persistence_sessions=ACTION_PERSISTENCE_SESSIONS,
         features=np.array(FEATURE_COLUMNS),
         expanded_features=np.array(expanded_feature_columns),
         hmm_features=np.array(HMM_FEATURE_COLUMNS),
@@ -962,7 +1083,10 @@ def train_pipeline(
                 "selected_sequence_length": sequence_length,
                 "selected_lstm_units": int(selected["units"]),
                 "selected_lstm_epochs": int(selected["best_epoch"]),
-                "validation_selected_risk_threshold": validation_threshold,
+                "validation_selected_risk_threshold": watch_threshold,
+                "validation_selected_action_threshold": action_threshold,
+                "action_persistence_sessions": ACTION_PERSISTENCE_SESSIONS,
+                "alert_threshold_selection": alert_policy["threshold_selection"],
                 "source_count": len(dataset_report["model_inputs"]),
                 "training_years": training_years,
                 "deployment_lstm_label_end": deployment_training["lstm_label_end"],
@@ -1003,9 +1127,13 @@ def _format_training_report(result: dict[str, Any]) -> str:
         "- Test metrics and backtest are computed before the post-evaluation full-history deployment refit.",
         f"- Positive target rate: train {result['label']['train_positive_rate']:.1%}; validation {result['label']['validation_positive_rate']:.1%}; test {result['label']['test_positive_rate']:.1%}",
         f"- LSTM sequence length: {result['lstm']['sequence_length']} trading sessions",
-        f"- Validation-selected risk threshold: {result['lstm']['decision_threshold']:.4f}",
+        f"- Risk-watch threshold: {result['alert_policy']['watch_threshold']:.4f}",
+        f"- Action threshold: {result['alert_policy']['action_threshold']:.4f}, sustained for {result['alert_policy']['action_persistence_sessions']} consecutive sessions",
+        f"- Thresholds: {result['alert_policy']['threshold_selection']}",
         "",
         "## Chronological test metrics",
+        "",
+        "The LSTM row uses the risk-watch threshold; sustained action-tier results are shown separately below. Baselines use their validation-selected F2 thresholds.",
         "",
         "| Model | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC | Brier |",
         "|---|---:|---:|---:|---:|---:|---:|---:|",
@@ -1018,6 +1146,41 @@ def _format_training_report(result: dict[str, Any]) -> str:
             f"{metric('recall')} | {metric('f1')} | {metric('roc_auc')} | "
             f"{metric('pr_auc')} | {metric('brier_score')} |"
         )
+    alert_policy = result["alert_policy"]
+    lines.extend(
+        [
+            "",
+            "## Two-level alert policy",
+            "",
+            "Validation thresholds were selected by expanding chronological folds. "
+            "The watch tier uses F2 to emphasize recall; the action tier uses F0.5 "
+            "to favor precision and requires consecutive-session confirmation.",
+            "",
+            "| Tier | Threshold | Test precision | Test recall | False episodes/year | False alert sessions/year |",
+            "|---|---:|---:|---:|---:|---:|",
+        ]
+    )
+    for tier in ("watch", "action"):
+        test = alert_policy["test"][tier]
+        threshold = alert_policy[
+            "watch_threshold" if tier == "watch" else "action_threshold"
+        ]
+        lines.append(
+            f"| {tier.title()} | {threshold:.4f} | {test['precision']:.3f} | "
+            f"{test['recall']:.3f} | "
+            f"{test['false_alert_episodes_per_year']:.2f} | "
+            f"{test['false_alert_sessions_per_year']:.2f} |"
+        )
+    lines.extend(
+        [
+            "",
+            f"Rolling-validation action-tier precision: "
+            f"{alert_policy['validation_rolling']['action']['precision']:.3f}; "
+            f"recall: {alert_policy['validation_rolling']['action']['recall']:.3f}; "
+            f"false alert episodes/year: "
+            f"{alert_policy['validation_rolling']['action']['false_alert_episodes_per_year']:.2f}.",
+        ]
+    )
     backtest = result["backtest"]
     lines.extend(
         [

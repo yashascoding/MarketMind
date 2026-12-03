@@ -17,8 +17,11 @@ from marketmind.pipeline import (
     engineer_features,
     load_aligned_prices,
 )
+from marketmind.gemini import GeminiFlashClient, GeminiFlashError
+from marketmind.live_data import YahooFinanceDataProvider
 from marketmind.portfolio import allocation_response, choose_allocation
 from marketmind.regimes import causal_hmm_filter
+from marketmind.risk_policy import persistent_alerts
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_DIR = ROOT / "models"
@@ -27,7 +30,15 @@ BASELINE_ALLOCATION = {"nifty50": 60.0, "gold": 20.0, "bonds": 20.0}
 
 
 class ModelService:
-    def __init__(self, model_dir: Path = MODEL_DIR, data_dir: Path = DATA_DIR):
+    def __init__(
+        self,
+        model_dir: Path = MODEL_DIR,
+        data_dir: Path = DATA_DIR,
+        data_mode: str = "local",
+        gemini_client: GeminiFlashClient | None = None,
+    ):
+        if data_mode not in {"local", "live"}:
+            raise ValueError("Data mode must be either 'local' or 'live'.")
         metadata_path = model_dir / "model_metadata.json"
         required = (
             metadata_path,
@@ -53,14 +64,57 @@ class ModelService:
         self.state_names = hmm_bundle["state_names"]
         self.baseline_bundle = joblib.load(model_dir / "baseline_models.pkl")
         self.sequence_length = int(self.metadata["lstm"]["sequence_length"])
-        self.risk_threshold = float(self.metadata["lstm"]["decision_threshold"])
+        self.risk_threshold = float(
+            self.metadata["lstm"].get(
+                "watch_threshold", self.metadata["lstm"]["decision_threshold"]
+            )
+        )
+        self.action_threshold = float(
+            self.metadata["lstm"].get("action_threshold", self.risk_threshold)
+        )
+        self.action_persistence_sessions = int(
+            self.metadata["lstm"].get("action_persistence_sessions", 2)
+        )
+        if self.action_persistence_sessions < 1:
+            raise ValueError("Action alert persistence must be at least one session.")
         self.data_dir = data_dir
+        self.data_mode = data_mode
+        self.live_data_provider = (
+            YahooFinanceDataProvider(data_dir=data_dir)
+            if data_mode == "live"
+            else None
+        )
+        self.gemini_client = gemini_client or GeminiFlashClient()
+
+    def _load_prices(self) -> pd.DataFrame:
+        if self.live_data_provider is not None:
+            return self.live_data_provider.load_prices()
+        return load_aligned_prices(self.data_dir)
+
+    def data_status(self) -> dict[str, Any]:
+        if self.live_data_provider is not None:
+            self.live_data_provider.load_prices()
+            return self.live_data_provider.status
+
+        prices = load_aligned_prices(self.data_dir)
+        return {
+            "mode": "local",
+            "provider": "local CSV history",
+            "state": "ready",
+            "model_as_of": prices.index[-1].date().isoformat(),
+            "persistence": "local source CSV files",
+        }
 
     def snapshot(self) -> dict[str, Any]:
-        prices = load_aligned_prices(self.data_dir)
+        prices = self._load_prices()
         features = engineer_features(prices)
-        if len(features) < self.sequence_length:
-            raise ValueError("Not enough recent observations to create a model input.")
+        minimum_history = (
+            self.sequence_length + self.action_persistence_sessions - 1
+        )
+        if len(features) < minimum_history:
+            raise ValueError(
+                "Not enough recent observations to evaluate the sustained risk alert."
+            )
 
         scaled_features = self.feature_scaler.transform(
             self.feature_imputer.transform(features[FEATURE_COLUMNS])
@@ -81,20 +135,58 @@ class ModelService:
         regime = self.state_names[state]
         regime_confidence = float(regime_probabilities[state])
         date = features.index[-1]
+        recent_positions = range(
+            len(features) - self.action_persistence_sessions, len(features)
+        )
+        recent_sequences = np.stack(
+            [
+                scaled_features[index - self.sequence_length + 1 : index + 1]
+                for index in recent_positions
+            ]
+        )
+        recent_probabilities = self.lstm.predict(
+            recent_sequences, verbose=0
+        ).reshape(-1)
+        action_confirmed = bool(
+            persistent_alerts(
+                recent_probabilities,
+                self.action_threshold,
+                self.action_persistence_sessions,
+            )[-1]
+        )
         history = self._risk_history(features, scaled_features)
+        risk_tier = (
+            "Action"
+            if action_confirmed
+            else "Watch"
+            if risk_probability >= self.risk_threshold
+            else "Normal"
+        )
         return {
             "date": date,
             "risk_probability": risk_probability,
             "risk_threshold": self.risk_threshold,
-            "risk_level": (
-                "Elevated" if risk_probability >= self.risk_threshold else "Normal"
-            ),
+            "action_threshold": self.action_threshold,
+            "action_confirmed": action_confirmed,
+            "risk_tier": risk_tier,
+            "risk_level": "Elevated" if risk_tier != "Normal" else "Normal",
             "regime": regime,
             "regime_confidence": regime_confidence,
             "regime_probabilities": {
                 self.state_names[int(index)]: float(value)
                 for index, value in enumerate(regime_probabilities)
             },
+            "market_data": (
+                self.live_data_provider.status
+                if self.live_data_provider is not None
+                else {
+                    "mode": "local",
+                    "provider": "local CSV history",
+                    "state": "ready",
+                    "model_as_of": date.date().isoformat(),
+                    "persistence": "local source CSV files",
+                }
+            ),
             "history": history,
         }
 
@@ -144,19 +236,63 @@ class ModelService:
 
     def risk_response(self) -> dict[str, Any]:
         result = self.snapshot()
-        return {
+        ai_explanation = None
+        ai_explanation_error = None
+        if self.gemini_client.configured:
+            signal = {
+                "date": result["date"].date().isoformat(),
+                "risk_probability_percent": round(
+                    result["risk_probability"] * 100, 2
+                ),
+                "risk_tier": result["risk_tier"],
+                "watch_threshold_percent": round(
+                    result["risk_threshold"] * 100, 2
+                ),
+                "action_threshold_percent": round(
+                    result["action_threshold"] * 100, 2
+                ),
+                "action_confirmed": result["action_confirmed"],
+                "regime": result["regime"],
+                "regime_confidence_percent": round(
+                    result["regime_confidence"] * 100, 2
+                ),
+                "regime_probabilities": result["regime_probabilities"],
+            }
+            try:
+                ai_explanation = self.gemini_client.explain_market_signal(signal)
+            except GeminiFlashError as error:
+                ai_explanation_error = str(error)
+
+        response = {
             "risk_probability": result["risk_probability"] * 100,
             "risk_threshold": result["risk_threshold"] * 100,
+            "risk_watch_threshold": result["risk_threshold"] * 100,
+            "risk_action_threshold": result["action_threshold"] * 100,
             "risk_level": result["risk_level"],
+            "risk_tier": result["risk_tier"],
+            "risk_action_confirmed": result["action_confirmed"],
             "explanation": (
                 f"Estimated probability of a NIFTY 50 10-session future drawdown of at "
                 f"least 5% or annualized realized volatility of at least 30%. "
-                f"Validation-selected threshold: {result['risk_threshold']:.1%}. "
+                f"Watch threshold: {result['risk_threshold']:.1%}; action threshold: "
+                f"{result['action_threshold']:.1%} for "
+                f"{self.action_persistence_sessions} consecutive sessions. "
                 "The class-weighted sigmoid score is not calibrated; this is a research estimate, not investment advice."
             ),
             "timestamp": result["date"].date().isoformat(),
+            "market_data": result["market_data"],
             "history": result["history"],
+            "ai_explanation": ai_explanation,
+            "ai_explanation_status": (
+                "not_configured"
+                if not self.gemini_client.configured
+                else "ready"
+                if ai_explanation is not None
+                else "unavailable"
+            ),
+            "ai_explanation_error": ai_explanation_error,
         }
+        return response
 
     def regime_response(self) -> dict[str, Any]:
         result = self.snapshot()
@@ -170,6 +306,7 @@ class ModelService:
             ),
             "timestamp": result["date"].date().isoformat(),
             "probabilities": result["regime_probabilities"],
+            "market_data": result["market_data"],
         }
 
     def portfolio_response(
@@ -181,6 +318,7 @@ class ModelService:
             result["risk_threshold"],
             result["regime"],
             result["regime_confidence"],
+            result["action_confirmed"],
         )
         source = current or BASELINE_ALLOCATION
         response = allocation_response(source, suggested, explanation, strategy)
@@ -188,9 +326,14 @@ class ModelService:
             {
                 "risk_probability": result["risk_probability"] * 100,
                 "risk_level": result["risk_level"],
+                "risk_tier": result["risk_tier"],
+                "risk_action_confirmed": result["action_confirmed"],
+                "risk_watch_threshold": result["risk_threshold"] * 100,
+                "risk_action_threshold": result["action_threshold"] * 100,
                 "regime": result["regime"],
                 "regime_confidence": result["regime_confidence"] * 100,
                 "timestamp": result["date"].date().isoformat(),
+                "market_data": result["market_data"],
                 "current_allocation_source": (
                     "user_supplied"
                     if current is not None
@@ -202,7 +345,7 @@ class ModelService:
         return response
 
     def market_overview(self) -> dict[str, Any]:
-        prices = load_aligned_prices(self.data_dir)
+        prices = self._load_prices()
         items = []
         definitions = (
             ("nifty50", "NIFTY 50", "NIFTY", "nifty", "Indices"),
@@ -287,6 +430,7 @@ class ModelService:
             "label": self.metadata["label"],
             "features": self.metadata["features"],
             "lstm": self.metadata["lstm"],
+            "alert_policy": self.metadata["alert_policy"],
             "model_comparison": self.metadata["model_comparison"],
             "hmm": self.metadata["hmm"],
             "backtest": self.metadata["backtest"],

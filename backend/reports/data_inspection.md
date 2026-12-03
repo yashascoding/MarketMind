@@ -5,20 +5,20 @@ Generated from the checked-in local CSV files by `python -m marketmind.train`.
 | File | Rows | Date range | Duplicate dates | Duplicate records | Isolated reversal prices removed | Missing values by column | Columns (dtype) |
 |---|---:|---|---:|---:|---:|---|---|
 | `brent.csv` | 4813 | 2007-07-30 - 2026-11-27 | 0 | 0 | 0 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
-| `dxy.csv` | 5010 | 2007-01-02 - 2026-11-27 | 0 | 0 | 0 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
+| `dxy.csv` | 9404 | 1990-01-01 - 2026-11-27 | 0 | 0 | 0 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
 | `gilt_etf.csv` | 1850 | 2018-05-11 - 2026-11-27 | 0 | 0 | 0 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
 | `gilt_fund.csv` | 2943 | 2006-04-03 - 2018-06-01 | 0 | 0 | 0 | none | date (datetime64[ns]), nav (float64) |
-| `gold.csv` | 5009 | 2007-01-02 - 2026-11-27 | 0 | 0 | 0 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
+| `gold.csv` | 6587 | 2000-08-30 - 2026-11-27 | 0 | 0 | 0 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
 | `goldbees.csv` | 4411 | 2009-01-02 - 2026-11-27 | 0 | 0 | 2 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
 | `india_vix.csv` | 4590 | 2008-03-03 - 2026-11-27 | 0 | 0 | 0 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
-| `nifty.csv` | 4709 | 2007-09-17 - 2026-11-27 | 0 | 0 | 0 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
+| `nifty.csv` | 8811 | 1990-07-03 - 2026-11-27 | 0 | 0 | 0 | Open: 1125, High: 1125, Low: 1125, Adj Close: 4102, Volume: 4102 | date (datetime64[ns]), Open (float64), High (float64), Low (float64), Close (float64), Adj Close (float64), Volume (float64) |
 | `niftybees.csv` | 4412 | 2009-01-02 - 2026-11-27 | 0 | 0 | 2 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
 | `nse_gsec_10y_clean_price.csv` | 2202 | 2018-01-01 - 2026-11-26 | 0 | 0 | 0 | Open: 3, High: 3, Low: 3 | date (datetime64[ns]), Open (float64), High (float64), Low (float64), Close (float64) |
-| `sp500.csv` | 5007 | 2007-01-03 - 2026-11-25 | 0 | 0 | 0 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
-| `tlt.csv` | 5007 | 2007-01-03 - 2026-11-25 | 0 | 0 | 0 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
-| `us_10y.csv` | 5006 | 2007-01-03 - 2026-11-27 | 0 | 0 | 0 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
-| `us_vix.csv` | 5011 | 2007-01-03 - 2026-11-27 | 0 | 0 | 0 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
-| `usdinr.csv` | 5161 | 2007-01-01 - 2026-11-27 | 0 | 0 | 0 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
+| `sp500.csv` | 9294 | 1990-01-02 - 2026-11-25 | 0 | 0 | 0 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
+| `tlt.csv` | 6122 | 2002-07-30 - 2026-11-25 | 0 | 0 | 0 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
+| `us_10y.csv` | 9264 | 1990-01-02 - 2026-11-27 | 0 | 0 | 0 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
+| `us_vix.csv` | 9298 | 1990-01-02 - 2026-11-27 | 0 | 0 | 0 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
+| `usdinr.csv` | 5963 | 2003-12-01 - 2026-11-27 | 0 | 0 | 0 | none | date (datetime64[ns]), Adj Close (float64), Close (float64), High (float64), Low (float64), Open (float64), Volume (float64) |
 
 ## Model assets
 
@@ -42,21 +42,21 @@ Generated from the checked-in local CSV files by `python -m marketmind.train`.
 
 | Source | NIFTY dates with fresh observations | Coverage | First aligned | Last aligned |
 |---|---:|---:|---|---|
-| `brent` | 4703/4709 | 99.9% | 2007-09-17 | 2026-11-27 |
-| `dxy` | 4709/4709 | 100.0% | 2007-09-17 | 2026-11-27 |
-| `gilt_etf` | 1999/4709 | 42.5% | 2018-05-11 | 2026-11-27 |
-| `gilt_fund` | 2623/4709 | 55.7% | 2007-09-17 | 2018-06-08 |
-| `gold` | 4709/4709 | 100.0% | 2007-09-17 | 2026-11-27 |
-| `goldbees` | 4392/4709 | 93.3% | 2009-01-02 | 2026-11-27 |
-| `india_vix` | 4593/4709 | 97.5% | 2008-03-03 | 2026-11-27 |
-| `nifty` | 4709/4709 | 100.0% | 2007-09-17 | 2026-11-27 |
-| `niftybees` | 4392/4709 | 93.3% | 2009-01-02 | 2026-11-27 |
-| `nse_gsec_10y` | 2194/4709 | 46.6% | 2018-01-02 | 2026-11-27 |
-| `sp500` | 4709/4709 | 100.0% | 2007-09-17 | 2026-11-27 |
-| `tlt` | 4709/4709 | 100.0% | 2007-09-17 | 2026-11-27 |
-| `us_10y` | 4709/4709 | 100.0% | 2007-09-17 | 2026-11-27 |
-| `us_vix` | 4709/4709 | 100.0% | 2007-09-17 | 2026-11-27 |
-| `usdinr` | 4698/4709 | 99.8% | 2007-09-17 | 2026-11-27 |
+| `brent` | 4743/8811 | 53.8% | 2007-07-30 | 2026-11-27 |
+| `dxy` | 8811/8811 | 100.0% | 1990-07-03 | 2026-11-27 |
+| `gilt_etf` | 1999/8811 | 22.7% | 2018-05-11 | 2026-11-27 |
+| `gilt_fund` | 2994/8811 | 34.0% | 2006-04-03 | 2018-06-08 |
+| `gold` | 6484/8811 | 73.6% | 2000-08-30 | 2026-11-27 |
+| `goldbees` | 4395/8811 | 49.9% | 2009-01-02 | 2026-11-27 |
+| `india_vix` | 4598/8811 | 52.2% | 2008-03-03 | 2026-11-27 |
+| `nifty` | 8811/8811 | 100.0% | 1990-07-03 | 2026-11-27 |
+| `niftybees` | 4395/8811 | 49.9% | 2009-01-02 | 2026-11-27 |
+| `nse_gsec_10y` | 2194/8811 | 24.9% | 2018-01-02 | 2026-11-27 |
+| `sp500` | 8811/8811 | 100.0% | 1990-07-03 | 2026-11-27 |
+| `tlt` | 6004/8811 | 68.1% | 2002-07-30 | 2026-11-27 |
+| `us_10y` | 8811/8811 | 100.0% | 1990-07-03 | 2026-11-27 |
+| `us_vix` | 8811/8811 | 100.0% | 1990-07-03 | 2026-11-27 |
+| `usdinr` | 5657/8811 | 64.2% | 2003-12-01 | 2026-11-27 |
 
 ## Preprocessing decisions
 

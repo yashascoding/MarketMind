@@ -1,5 +1,6 @@
 package com.example.marketmind.ui.views
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -8,8 +9,10 @@ import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import androidx.core.content.ContextCompat
 import com.example.marketmind.R
+import com.example.marketmind.ui.common.MotionHelper
 import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.sqrt
@@ -22,9 +25,13 @@ class AllocationDonutChartView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
 
+    var onSliceSelected: ((AllocationSlice?) -> Unit)? = null
+
     private var slices: List<AllocationSlice> = emptyList()
     private var chartTitle: String = ""
     private var selectedIndex: Int = -1
+    private var sweepReveal: Float = 1f
+    private var revealAnimator: ValueAnimator? = null
 
     private val slicePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -55,11 +62,26 @@ class AllocationDonutChartView @JvmOverloads constructor(
         textSecondaryPaint.color = ContextCompat.getColor(context, R.color.text_secondary_dark)
     }
 
-    fun setData(slicesList: List<AllocationSlice>?, title: String = "") {
+    fun setData(slicesList: List<AllocationSlice>?, title: String = "", animate: Boolean = true) {
         slices = slicesList ?: emptyList()
         chartTitle = title
         selectedIndex = -1
-        invalidate()
+        revealAnimator?.cancel()
+        if (animate && MotionHelper.animationsEnabled(context)) {
+            sweepReveal = 0f
+            revealAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 750
+                interpolator = DecelerateInterpolator(1.6f)
+                addUpdateListener {
+                    sweepReveal = it.animatedValue as Float
+                    invalidate()
+                }
+                start()
+            }
+        } else {
+            sweepReveal = 1f
+            invalidate()
+        }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -86,6 +108,7 @@ class AllocationDonutChartView @JvmOverloads constructor(
                     if (start <= end) {
                         if (angle in start..end) {
                             selectedIndex = i
+                            onSliceSelected?.invoke(slices[i])
                             invalidate()
                             performClick()
                             return true
@@ -93,6 +116,7 @@ class AllocationDonutChartView @JvmOverloads constructor(
                     } else {
                         if (angle >= start || angle <= end) {
                             selectedIndex = i
+                            onSliceSelected?.invoke(slices[i])
                             invalidate()
                             performClick()
                             return true
@@ -102,6 +126,7 @@ class AllocationDonutChartView @JvmOverloads constructor(
                 }
             } else {
                 selectedIndex = -1
+                onSliceSelected?.invoke(null)
                 invalidate()
             }
         }
@@ -137,7 +162,7 @@ class AllocationDonutChartView @JvmOverloads constructor(
 
         for (i in slices.indices) {
             val slice = slices[i]
-            val sweepAngle = (slice.percentage / total) * 360f
+            val sweepAngle = (slice.percentage / total) * 360f * sweepReveal
             slicePaint.color = slice.color
 
             if (i == selectedIndex) {
@@ -172,5 +197,10 @@ class AllocationDonutChartView @JvmOverloads constructor(
             canvas.drawText(chartTitle, cx, cy - 4f, textPrimaryPaint)
             canvas.drawText("Allocation", cx, cy + radius * 0.20f, textSecondaryPaint)
         }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        revealAnimator?.cancel()
     }
 }
