@@ -1,116 +1,116 @@
 {
-  "model_version": "1.1.0",
-  "training_date_utc": "2026-11-27T16:23:23.940525+00:00",
+  "model_version": "1.2.0",
+  "training_date_utc": "2026-12-02T16:53:05.518285+00:00",
   "dataset_alignment": {
     "method": "NIFTY trading dates are the master calendar. Other source prices are backward-as-of aligned for at most 7 calendar days; pre-inception, stale, and unavailable observations remain missing.",
-    "aligned_rows": 4709,
-    "date_start": "2007-09-17",
+    "aligned_rows": 8811,
+    "date_start": "1990-07-03",
     "date_end": "2026-11-27",
     "duplicate_dates": 0,
     "source_coverage": {
       "brent": {
         "file": "brent.csv",
-        "usable_nifty_dates": 4703,
-        "coverage_fraction": 0.998725844128265,
-        "first_aligned_date": "2007-09-17",
+        "usable_nifty_dates": 4743,
+        "coverage_fraction": 0.5383043922369765,
+        "first_aligned_date": "2007-07-30",
         "last_aligned_date": "2026-11-27"
       },
       "dxy": {
         "file": "dxy.csv",
-        "usable_nifty_dates": 4709,
+        "usable_nifty_dates": 8811,
         "coverage_fraction": 1.0,
-        "first_aligned_date": "2007-09-17",
+        "first_aligned_date": "1990-07-03",
         "last_aligned_date": "2026-11-27"
       },
       "gilt_etf": {
         "file": "gilt_etf.csv",
         "usable_nifty_dates": 1999,
-        "coverage_fraction": 0.4245062645997027,
+        "coverage_fraction": 0.22687549653841788,
         "first_aligned_date": "2018-05-11",
         "last_aligned_date": "2026-11-27"
       },
       "gilt_fund": {
         "file": "gilt_fund.csv",
-        "usable_nifty_dates": 2623,
-        "coverage_fraction": 0.5570184752601401,
-        "first_aligned_date": "2007-09-17",
+        "usable_nifty_dates": 2994,
+        "coverage_fraction": 0.3398025195778005,
+        "first_aligned_date": "2006-04-03",
         "last_aligned_date": "2018-06-08"
       },
       "gold": {
         "file": "gold.csv",
-        "usable_nifty_dates": 4709,
-        "coverage_fraction": 1.0,
-        "first_aligned_date": "2007-09-17",
+        "usable_nifty_dates": 6484,
+        "coverage_fraction": 0.7358983089320168,
+        "first_aligned_date": "2000-08-30",
         "last_aligned_date": "2026-11-27"
       },
       "goldbees": {
         "file": "goldbees.csv",
-        "usable_nifty_dates": 4392,
-        "coverage_fraction": 0.9326820981100021,
+        "usable_nifty_dates": 4395,
+        "coverage_fraction": 0.49880830779707186,
         "first_aligned_date": "2009-01-02",
         "last_aligned_date": "2026-11-27"
       },
       "india_vix": {
         "file": "india_vix.csv",
-        "usable_nifty_dates": 4593,
-        "coverage_fraction": 0.9753663198131238,
+        "usable_nifty_dates": 4598,
+        "coverage_fraction": 0.5218476903870163,
         "first_aligned_date": "2008-03-03",
         "last_aligned_date": "2026-11-27"
       },
       "nifty": {
         "file": "nifty.csv",
-        "usable_nifty_dates": 4709,
+        "usable_nifty_dates": 8811,
         "coverage_fraction": 1.0,
-        "first_aligned_date": "2007-09-17",
+        "first_aligned_date": "1990-07-03",
         "last_aligned_date": "2026-11-27"
       },
       "niftybees": {
         "file": "niftybees.csv",
-        "usable_nifty_dates": 4392,
-        "coverage_fraction": 0.9326820981100021,
+        "usable_nifty_dates": 4395,
+        "coverage_fraction": 0.49880830779707186,
         "first_aligned_date": "2009-01-02",
         "last_aligned_date": "2026-11-27"
       },
       "nse_gsec_10y": {
         "file": "nse_gsec_10y_clean_price.csv",
         "usable_nifty_dates": 2194,
-        "coverage_fraction": 0.4659163304310894,
+        "coverage_fraction": 0.24900692316422654,
         "first_aligned_date": "2018-01-02",
         "last_aligned_date": "2026-11-27"
       },
       "sp500": {
         "file": "sp500.csv",
-        "usable_nifty_dates": 4709,
+        "usable_nifty_dates": 8811,
         "coverage_fraction": 1.0,
-        "first_aligned_date": "2007-09-17",
+        "first_aligned_date": "1990-07-03",
         "last_aligned_date": "2026-11-27"
       },
       "tlt": {
         "file": "tlt.csv",
-        "usable_nifty_dates": 4709,
-        "coverage_fraction": 1.0,
-        "first_aligned_date": "2007-09-17",
+        "usable_nifty_dates": 6004,
+        "coverage_fraction": 0.6814209510838725,
+        "first_aligned_date": "2002-07-30",
         "last_aligned_date": "2026-11-27"
       },
       "us_10y": {
         "file": "us_10y.csv",
-        "usable_nifty_dates": 4709,
+        "usable_nifty_dates": 8811,
         "coverage_fraction": 1.0,
-        "first_aligned_date": "2007-09-17",
+        "first_aligned_date": "1990-07-03",
         "last_aligned_date": "2026-11-27"
       },
       "us_vix": {
         "file": "us_vix.csv",
-        "usable_nifty_dates": 4709,
+        "usable_nifty_dates": 8811,
         "coverage_fraction": 1.0,
-        "first_aligned_date": "2007-09-17",
+        "first_aligned_date": "1990-07-03",
         "last_aligned_date": "2026-11-27"
       },
       "usdinr": {
         "file": "usdinr.csv",
-        "usable_nifty_dates": 4698,
-        "coverage_fraction": 0.9976640475684859,
-        "first_aligned_date": "2007-09-17",
+        "usable_nifty_dates": 5657,
+        "coverage_fraction": 0.6420383611394848,
+        "first_aligned_date": "2003-12-01",
         "last_aligned_date": "2026-11-27"
       }
     },
@@ -136,6 +136,23 @@
     ],
     "source_count": 15,
     "years_with_labeled_training_observations": [
+      1990,
+      1991,
+      1992,
+      1993,
+      1994,
+      1995,
+      1996,
+      1997,
+      1998,
+      1999,
+      2000,
+      2001,
+      2002,
+      2003,
+      2004,
+      2005,
+      2006,
       2007,
       2008,
       2009,
@@ -157,18 +174,18 @@
       2025,
       2026
     ],
-    "lstm_label_start": "2007-12-11",
+    "lstm_label_start": "1990-11-01",
     "lstm_label_end": "2026-11-12",
     "hmm_observation_end": "2026-11-27",
-    "lstm_refit_epochs": 3,
+    "lstm_refit_epochs": 1,
     "fit_after_untouched_test_evaluation": true
   },
   "date_ranges": {
-    "train_start": "2007-12-11",
-    "train_end": "2021-02-10",
-    "validation_start": "2021-02-25",
-    "validation_end": "2023-12-18",
-    "test_start": "2024-01-03",
+    "train_start": "1990-11-01",
+    "train_end": "2016-02-08",
+    "validation_start": "2016-02-23",
+    "validation_end": "2021-06-23",
+    "test_start": "2021-07-08",
     "test_end": "2026-11-12"
   },
   "label": {
@@ -177,9 +194,9 @@
     "rule": "Positive if future 10-session maximum drawdown <= -5% OR future 10-session annualized realized volatility >= 30%.",
     "drawdown_threshold": -0.05,
     "annualized_volatility_threshold": 0.3,
-    "train_positive_rate": 0.2232919254658385,
-    "validation_positive_rate": 0.09352517985611511,
-    "test_positive_rate": 0.06524822695035461
+    "train_positive_rate": 0.3526514529633886,
+    "validation_positive_rate": 0.09923664122137404,
+    "test_positive_rate": 0.08327024981074943
   },
   "features": [
     "daily_return_brent",
@@ -563,190 +580,330 @@
     "global_mean_log_return",
     "global_volatility_7d"
   ],
-  "evaluation_preprocessor_fit_end": "2021-02-10",
+  "evaluation_preprocessor_fit_end": "2016-02-08",
   "feature_scaler_fit_end": "2026-11-12",
   "lstm": {
     "architecture": "LSTM -> Dropout -> Dense(16, relu) -> sigmoid",
-    "sequence_length": 60,
-    "units": 32,
+    "sequence_length": 20,
+    "units": 64,
     "selected_by": "validation PR-AUC; validation only",
     "validation_pr_auc_by_configuration": [
       {
         "sequence_length": 20,
         "units": 32,
-        "validation_pr_auc": 0.1492523559937251,
-        "epochs_trained": 9
+        "validation_pr_auc": 0.472753574242449,
+        "epochs_trained": 7
       },
       {
         "sequence_length": 20,
         "units": 64,
-        "validation_pr_auc": 0.16116614329338658,
-        "epochs_trained": 9
+        "validation_pr_auc": 0.4861685801467886,
+        "epochs_trained": 7
       },
       {
         "sequence_length": 30,
         "units": 32,
-        "validation_pr_auc": 0.15055981495727885,
-        "epochs_trained": 9
+        "validation_pr_auc": 0.4708230574462812,
+        "epochs_trained": 7
       },
       {
         "sequence_length": 30,
         "units": 64,
-        "validation_pr_auc": 0.15808811295935274,
-        "epochs_trained": 9
+        "validation_pr_auc": 0.4366231024385461,
+        "epochs_trained": 7
       },
       {
         "sequence_length": 60,
         "units": 32,
-        "validation_pr_auc": 0.19983646613721423,
-        "epochs_trained": 9
+        "validation_pr_auc": 0.4503348570450409,
+        "epochs_trained": 7
       },
       {
         "sequence_length": 60,
         "units": 64,
-        "validation_pr_auc": 0.19648406901652762,
-        "epochs_trained": 8
+        "validation_pr_auc": 0.4662846435143537,
+        "epochs_trained": 7
       }
     ],
-    "decision_threshold": 0.4348459243774414
+    "decision_threshold": 0.13164110481739044,
+    "watch_threshold": 0.13164110481739044,
+    "action_threshold": 0.2268497794866562,
+    "action_persistence_sessions": 2
+  },
+  "alert_policy": {
+    "watch_threshold": 0.13164110481739044,
+    "action_threshold": 0.2268497794866562,
+    "action_persistence_sessions": 2,
+    "threshold_selection": "Median of three expanding chronological validation folds; watch uses F2 and action uses F0.5, constrained to be no lower than watch.",
+    "validation_rolling": {
+      "evaluation_fraction": 0.5,
+      "watch": {
+        "accuracy": 0.49923664122137407,
+        "precision": 0.2035623409669211,
+        "recall": 0.8421052631578947,
+        "f1": 0.32786885245901637,
+        "roc_auc": 0.7764285714285715,
+        "pr_auc": 0.6198734637957537,
+        "brier_score": 0.08767956495285034,
+        "decision_threshold": 0.13164110481739044,
+        "confusion_matrix": [
+          [
+            247,
+            313
+          ],
+          [
+            15,
+            80
+          ]
+        ],
+        "positive_count": 95,
+        "sample_count": 655,
+        "false_alert_session_count": 313,
+        "false_alert_sessions_per_year": 117.375,
+        "false_alert_episodes_per_year": 4.5,
+        "alert_episode_count": 19,
+        "false_alert_episode_count": 12,
+        "alert_episode_precision": 0.3684210526315789
+      },
+      "action": {
+        "accuracy": 0.8061068702290076,
+        "precision": 0.3918918918918919,
+        "recall": 0.6105263157894737,
+        "f1": 0.4773662551440329,
+        "roc_auc": 0.7764285714285715,
+        "pr_auc": 0.6198734637957537,
+        "brier_score": 0.08767956495285034,
+        "decision_threshold": 0.2268497794866562,
+        "confusion_matrix": [
+          [
+            470,
+            90
+          ],
+          [
+            37,
+            58
+          ]
+        ],
+        "positive_count": 95,
+        "sample_count": 655,
+        "false_alert_session_count": 90,
+        "false_alert_sessions_per_year": 33.75,
+        "false_alert_episodes_per_year": 1.125,
+        "alert_episode_count": 5,
+        "false_alert_episode_count": 3,
+        "alert_episode_precision": 0.4
+      },
+      "fold_thresholds": [
+        {
+          "watch_threshold": 0.13164110481739044,
+          "action_threshold": 0.2268497794866562
+        },
+        {
+          "watch_threshold": 0.13164110481739044,
+          "action_threshold": 0.15416719019412994
+        },
+        {
+          "watch_threshold": 0.15416719019412994,
+          "action_threshold": 0.44235512614250183
+        }
+      ]
+    },
+    "test": {
+      "watch": {
+        "accuracy": 0.19454958364875094,
+        "precision": 0.08521739130434783,
+        "recall": 0.8909090909090909,
+        "f1": 0.15555555555555556,
+        "roc_auc": 0.7039711733353353,
+        "pr_auc": 0.23874733228825684,
+        "brier_score": 0.08277568966150284,
+        "decision_threshold": 0.13164110481739044,
+        "confusion_matrix": [
+          [
+            159,
+            1052
+          ],
+          [
+            12,
+            98
+          ]
+        ],
+        "positive_count": 110,
+        "sample_count": 1321,
+        "false_alert_session_count": 1052,
+        "false_alert_sessions_per_year": 196.74500768049154,
+        "false_alert_episodes_per_year": 3.9274193548387095,
+        "alert_episode_count": 28,
+        "false_alert_episode_count": 21,
+        "alert_episode_precision": 0.25
+      },
+      "action": {
+        "accuracy": 0.7872823618470856,
+        "precision": 0.1935483870967742,
+        "recall": 0.4909090909090909,
+        "f1": 0.2776349614395887,
+        "roc_auc": 0.7039711733353353,
+        "pr_auc": 0.23874733228825684,
+        "brier_score": 0.08277568966150284,
+        "decision_threshold": 0.2268497794866562,
+        "confusion_matrix": [
+          [
+            986,
+            225
+          ],
+          [
+            56,
+            54
+          ]
+        ],
+        "positive_count": 110,
+        "sample_count": 1321,
+        "false_alert_session_count": 225,
+        "false_alert_sessions_per_year": 42.0794930875576,
+        "false_alert_episodes_per_year": 2.8052995391705067,
+        "alert_episode_count": 18,
+        "false_alert_episode_count": 15,
+        "alert_episode_precision": 0.16666666666666666
+      }
+    }
   },
   "model_comparison": {
     "LSTM": {
       "validation": {
-        "accuracy": 0.8359712230215828,
-        "precision": 0.3008130081300813,
-        "recall": 0.5692307692307692,
-        "f1": 0.39361702127659576,
-        "roc_auc": 0.7036874236874238,
-        "pr_auc": 0.19983646613721423,
-        "brier_score": 0.16124796867370605,
-        "decision_threshold": 0.4348459243774414,
+        "accuracy": 0.5412213740458015,
+        "precision": 0.1562043795620438,
+        "recall": 0.823076923076923,
+        "f1": 0.2625766871165644,
+        "roc_auc": 0.7371968709256845,
+        "pr_auc": 0.4861685801467886,
+        "brier_score": 0.07279925048351288,
+        "decision_threshold": 0.13164110481739044,
         "confusion_matrix": [
           [
-            544,
-            86
+            602,
+            578
           ],
           [
-            28,
-            37
+            23,
+            107
           ]
         ],
-        "positive_count": 65,
-        "sample_count": 695
+        "positive_count": 130,
+        "sample_count": 1310
       },
       "test": {
-        "accuracy": 0.7617021276595745,
-        "precision": 0.12345679012345678,
-        "recall": 0.43478260869565216,
-        "f1": 0.19230769230769232,
-        "roc_auc": 0.6579798113083064,
-        "pr_auc": 0.10489448899160267,
-        "brier_score": 0.16019988059997559,
-        "decision_threshold": 0.4348459243774414,
+        "accuracy": 0.19454958364875094,
+        "precision": 0.08521739130434783,
+        "recall": 0.8909090909090909,
+        "f1": 0.15555555555555556,
+        "roc_auc": 0.7039711733353353,
+        "pr_auc": 0.23874733228825684,
+        "brier_score": 0.08277568966150284,
+        "decision_threshold": 0.13164110481739044,
         "confusion_matrix": [
           [
-            517,
-            142
+            159,
+            1052
           ],
           [
-            26,
-            20
+            12,
+            98
           ]
         ],
-        "positive_count": 46,
-        "sample_count": 705
+        "positive_count": 110,
+        "sample_count": 1321
       }
     },
     "Logistic Regression": {
       "validation": {
-        "accuracy": 0.17841726618705037,
-        "precision": 0.10220125786163523,
+        "accuracy": 0.15267175572519084,
+        "precision": 0.10483870967741936,
         "recall": 1.0,
-        "f1": 0.18544935805991442,
-        "roc_auc": 0.39663003663003665,
-        "pr_auc": 0.07176418808395149,
-        "brier_score": 0.7512147426605225,
-        "decision_threshold": 0.19122529029846191,
+        "f1": 0.1897810218978102,
+        "roc_auc": 0.6007105606258148,
+        "pr_auc": 0.27771715553315934,
+        "brier_score": 0.17349757254123688,
+        "decision_threshold": 0.017696261405944824,
         "confusion_matrix": [
           [
-            59,
+            70,
+            1110
+          ],
+          [
+            0,
+            130
+          ]
+        ],
+        "positive_count": 130,
+        "sample_count": 1310
+      },
+      "test": {
+        "accuracy": 0.5473126419379258,
+        "precision": 0.12691131498470948,
+        "recall": 0.7545454545454545,
+        "f1": 0.21727748691099477,
+        "roc_auc": 0.6659635162525336,
+        "pr_auc": 0.1346917475826286,
+        "brier_score": 0.08123451471328735,
+        "decision_threshold": 0.017696261405944824,
+        "confusion_matrix": [
+          [
+            640,
             571
           ],
           [
-            0,
-            65
+            27,
+            83
           ]
         ],
-        "positive_count": 65,
-        "sample_count": 695
-      },
-      "test": {
-        "accuracy": 0.06524822695035461,
-        "precision": 0.06524822695035461,
-        "recall": 1.0,
-        "f1": 0.12250332889480692,
-        "roc_auc": 0.6326449825163292,
-        "pr_auc": 0.10305267658697306,
-        "brier_score": 0.9285508394241333,
-        "decision_threshold": 0.19122529029846191,
-        "confusion_matrix": [
-          [
-            0,
-            659
-          ],
-          [
-            0,
-            46
-          ]
-        ],
-        "positive_count": 46,
-        "sample_count": 705
+        "positive_count": 110,
+        "sample_count": 1321
       }
     },
     "Random Forest": {
       "validation": {
-        "accuracy": 0.2805755395683453,
-        "precision": 0.10526315789473684,
-        "recall": 0.8923076923076924,
-        "f1": 0.18831168831168832,
-        "roc_auc": 0.5118925518925519,
-        "pr_auc": 0.09607487565609336,
-        "brier_score": 0.11001805116030505,
-        "decision_threshold": 0.19913296816883322,
+        "accuracy": 0.6557251908396946,
+        "precision": 0.1931166347992352,
+        "recall": 0.7769230769230769,
+        "f1": 0.3093415007656968,
+        "roc_auc": 0.7603780964797913,
+        "pr_auc": 0.4651004362930263,
+        "brier_score": 0.08507662367463667,
+        "decision_threshold": 0.20839389623343116,
         "confusion_matrix": [
           [
-            137,
-            493
+            758,
+            422
           ],
           [
-            7,
-            58
+            29,
+            101
           ]
         ],
-        "positive_count": 65,
-        "sample_count": 695
+        "positive_count": 130,
+        "sample_count": 1310
       },
       "test": {
-        "accuracy": 0.06808510638297872,
-        "precision": 0.06543385490753911,
-        "recall": 1.0,
-        "f1": 0.12283044058744993,
-        "roc_auc": 0.450616876690638,
-        "pr_auc": 0.07393392160010982,
-        "brier_score": 0.114334781726591,
-        "decision_threshold": 0.19913296816883322,
+        "accuracy": 0.19984859954579864,
+        "precision": 0.07985803016858918,
+        "recall": 0.8181818181818182,
+        "f1": 0.14551333872271624,
+        "roc_auc": 0.511710832520081,
+        "pr_auc": 0.09572753223673786,
+        "brier_score": 0.11411499535798734,
+        "decision_threshold": 0.20839389623343116,
         "confusion_matrix": [
           [
-            2,
-            657
+            174,
+            1037
           ],
           [
-            0,
-            46
+            20,
+            90
           ]
         ],
-        "positive_count": 46,
-        "sample_count": 705
+        "positive_count": 110,
+        "sample_count": 1321
       }
     }
   },
@@ -754,47 +911,47 @@
     "components": 3,
     "state_mapping": {
       "Calm": 1,
-      "Volatile": 0,
-      "Bearish": 2
+      "Volatile": 2,
+      "Bearish": 0
     },
     "transition_probabilities": {
       "Calm": {
-        "Calm": 0.9531595747615906,
-        "Volatile": 0.046840425238409325,
-        "Bearish": 4.000414302248981e-28
+        "Calm": 0.9819835758739197,
+        "Volatile": 0.002748715695766804,
+        "Bearish": 0.01526770843031336
       },
       "Volatile": {
-        "Calm": 0.028908956861211917,
-        "Volatile": 0.9539413689828133,
-        "Bearish": 0.017149674155974775
+        "Calm": 0.0038846807909328845,
+        "Volatile": 0.9690475917630555,
+        "Bearish": 0.02706772744601156
       },
       "Bearish": {
-        "Calm": 2.4340642061987586e-52,
-        "Volatile": 0.04264227159503961,
-        "Bearish": 0.9573577284049605
+        "Calm": 0.013614763016946954,
+        "Volatile": 0.04574209070314178,
+        "Bearish": 0.9406431462799113
       }
     },
     "state_characteristics": {
       "Calm": {
-        "observations": 990,
-        "mean_daily_nifty_log_return": 0.000978305929714119,
-        "mean_7d_annualized_nifty_volatility": 0.09837797588690696,
-        "mean_nifty_drawdown": -0.021651150474549147,
-        "mean_india_vix": 15.365619231880991
+        "observations": 1880,
+        "mean_daily_nifty_log_return": 0.0012518226765596099,
+        "mean_7d_annualized_nifty_volatility": 0.15497393676325377,
+        "mean_nifty_drawdown": -0.03918167578249391,
+        "mean_india_vix": 17.80649145308217
       },
       "Volatile": {
-        "observations": 1630,
-        "mean_daily_nifty_log_return": 0.00016700523822622105,
-        "mean_7d_annualized_nifty_volatility": 0.1565970926944472,
-        "mean_nifty_drawdown": -0.10913899146573924,
-        "mean_india_vix": 19.76126567223915
+        "observations": 2628,
+        "mean_daily_nifty_log_return": 0.00047762555927042253,
+        "mean_7d_annualized_nifty_volatility": 0.17710414316002748,
+        "mean_nifty_drawdown": -0.263207569100909,
+        "mean_india_vix": 22.76367313894017
       },
       "Bearish": {
-        "observations": 652,
-        "mean_daily_nifty_log_return": -0.00018826506794718606,
-        "mean_7d_annualized_nifty_volatility": 0.377298865632724,
-        "mean_nifty_drawdown": -0.28269884049222255,
-        "mean_india_vix": 36.92640679569568
+        "observations": 1635,
+        "mean_daily_nifty_log_return": -0.0002398681613068334,
+        "mean_7d_annualized_nifty_volatility": 0.3812623106677328,
+        "mean_nifty_drawdown": -0.24999640728819864,
+        "mean_india_vix": 37.66674782533561
       },
       "initialization_stability_ari": {
         "seeds": [
@@ -810,37 +967,37 @@
       }
     },
     "test_regime_observations": {
-      "Calm": 355,
-      "Volatile": 293,
-      "Bearish": 57
+      "Calm": 1117,
+      "Volatile": 88,
+      "Bearish": 116
     },
-    "fit_end": "2021-02-10",
+    "fit_end": "2016-02-08",
     "artifact_state_mapping": {
-      "Calm": 0,
-      "Volatile": 1,
+      "Calm": 1,
+      "Volatile": 0,
       "Bearish": 2
     },
     "artifact_state_characteristics": {
       "Calm": {
-        "observations": 1572,
-        "mean_daily_nifty_log_return": 0.0008998631610811189,
-        "mean_7d_annualized_nifty_volatility": 0.09023259736804587,
-        "mean_nifty_drawdown": -0.02149565572791818,
-        "mean_india_vix": 14.35538017407012
+        "observations": 3336,
+        "mean_daily_nifty_log_return": 0.0008664094152372745,
+        "mean_7d_annualized_nifty_volatility": 0.11355774383677894,
+        "mean_nifty_drawdown": -0.03310708645259062,
+        "mean_india_vix": 15.27005379865208
       },
       "Volatile": {
-        "observations": 2307,
-        "mean_daily_nifty_log_return": 0.0001146532001116939,
-        "mean_7d_annualized_nifty_volatility": 0.15062362653039366,
-        "mean_nifty_drawdown": -0.09317125664725942,
-        "mean_india_vix": 18.526005736099872
+        "observations": 3536,
+        "mean_daily_nifty_log_return": 0.0005503404454459339,
+        "mean_7d_annualized_nifty_volatility": 0.18198464151681032,
+        "mean_nifty_drawdown": -0.21776476608866224,
+        "mean_india_vix": 21.18030540328896
       },
       "Bearish": {
-        "observations": 823,
-        "mean_daily_nifty_log_return": -4.0521045922313465e-05,
-        "mean_7d_annualized_nifty_volatility": 0.34860103333332804,
-        "mean_nifty_drawdown": -0.24923066594988963,
-        "mean_india_vix": 33.93593956700449
+        "observations": 1932,
+        "mean_daily_nifty_log_return": -0.00019502353837950632,
+        "mean_7d_annualized_nifty_volatility": 0.36768335090946436,
+        "mean_nifty_drawdown": -0.2270871458243273,
+        "mean_india_vix": 32.956863704410814
       },
       "initialization_stability_ari": {
         "seeds": [
@@ -849,8 +1006,8 @@
           44
         ],
         "pairwise_adjusted_rand_scores": [
-          1.0,
-          1.0,
+          0.38299900494344913,
+          0.38299900494344913,
           1.0
         ]
       }
@@ -861,33 +1018,33 @@
   "backtest": {
     "transaction_cost_bps_one_way": 10,
     "strategy": {
-      "cumulative_return": 0.3231689280819954,
-      "max_drawdown": -0.08837423607141237,
-      "sharpe_ratio": 1.2244963080927833,
-      "annualized_volatility": 0.0846922857129147,
-      "observations": 705
+      "cumulative_return": 0.7007371357567413,
+      "max_drawdown": -0.09118381299404954,
+      "sharpe_ratio": 1.377235587696883,
+      "annualized_volatility": 0.07565313053730305,
+      "observations": 1321
     },
     "fixed_60_20_20_benchmark": {
-      "cumulative_return": 0.3389097173223701,
-      "max_drawdown": -0.11775688444129073,
-      "sharpe_ratio": 1.0760409527907013,
-      "annualized_volatility": 0.10178851566505707,
-      "observations": 705
+      "cumulative_return": 0.7484231244546995,
+      "max_drawdown": -0.1177568844412904,
+      "sharpe_ratio": 1.1692055040732015,
+      "annualized_volatility": 0.09504332651682762,
+      "observations": 1321
     },
     "bearish_regime_test": {
       "strategy": {
-        "cumulative_return": 0.04979209906584314,
-        "max_drawdown": -0.06938378124575617,
-        "sharpe_ratio": 1.7354629278411535,
-        "annualized_volatility": 0.12854273434153618,
-        "observations": 57
+        "cumulative_return": 0.10635024481403543,
+        "max_drawdown": -0.0678479772943853,
+        "sharpe_ratio": 2.1757962973547422,
+        "annualized_volatility": 0.10339780525068783,
+        "observations": 116
       },
       "fixed_60_20_20_benchmark": {
-        "cumulative_return": 0.10976514106221802,
-        "max_drawdown": -0.08015216111905732,
-        "sharpe_ratio": 2.707380399342751,
-        "annualized_volatility": 0.17585528455164692,
-        "observations": 57
+        "cumulative_return": 0.18296020514764932,
+        "max_drawdown": -0.08015216111905721,
+        "sharpe_ratio": 2.5740344768976695,
+        "annualized_volatility": 0.14601798828426868,
+        "observations": 116
       }
     }
   },
@@ -899,7 +1056,8 @@
     "The class-weighted sigmoid output is an uncalibrated risk score; Brier score and a test calibration curve are reported.",
     "The final deployment artifacts are refit on all labeled observations through the latest available year after the untouched test evaluation. Reported test metrics are from the pre-refit model; in-sample historical scores from the full-data artifact are not independent performance evidence.",
     "The preprocessing audit marked isolated extreme reversal records as unavailable without changing source files: {'goldbees.csv': 2, 'niftybees.csv': 2}.",
-    "At the validation-selected F2 threshold, the LSTM produced 142 false elevated-risk alerts on the unseen test period; precision is limited.",
+    "LSTM validation PR-AUC (0.486) and unseen-test PR-AUC (0.239) differ materially; the test-period result may reflect market-regime distribution shift and requires rolling validation.",
+    "At the validation-selected F2 threshold, the LSTM produced 1052 false elevated-risk alerts on the unseen test period; precision is limited.",
     "The model-adjusted strategy had lower cumulative return than the fixed 60/20/20 benchmark on this unseen test period."
   ]
 }

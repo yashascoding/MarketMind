@@ -8,11 +8,11 @@ import java.util.concurrent.TimeUnit
 
 object ApiClient {
 
-    private fun createOkHttpClient(): OkHttpClient {
+    private val client: OkHttpClient by lazy {
         val logging = HttpLoggingInterceptor().apply {
             level = HttpLoggingInterceptor.Level.BODY
         }
-        return OkHttpClient.Builder()
+        OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
@@ -20,13 +20,26 @@ object ApiClient {
             .build()
     }
 
+    @Volatile
+    private var cachedBaseUrl: String? = null
+
+    @Volatile
+    private var cachedService: MarketMindApiService? = null
+
     fun createApiService(baseUrl: String): MarketMindApiService {
         val formattedUrl = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
-        return Retrofit.Builder()
-            .baseUrl(formattedUrl)
-            .client(createOkHttpClient())
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
-            .create(MarketMindApiService::class.java)
+        cachedService?.takeIf { cachedBaseUrl == formattedUrl }?.let { return it }
+        return synchronized(this) {
+            cachedService?.takeIf { cachedBaseUrl == formattedUrl } ?: Retrofit.Builder()
+                .baseUrl(formattedUrl)
+                .client(client)
+                .addConverterFactory(GsonConverterFactory.create())
+                .build()
+                .create(MarketMindApiService::class.java)
+                .also {
+                    cachedBaseUrl = formattedUrl
+                    cachedService = it
+                }
+        }
     }
 }

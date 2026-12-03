@@ -6,7 +6,9 @@ import android.os.Build
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +24,12 @@ class SettingsDataStore(private val context: Context) {
         val KEY_BASE_URL = stringPreferencesKey("base_url")
         val KEY_AUTO_REFRESH = booleanPreferencesKey("auto_refresh")
         val KEY_DEMO_MODE = booleanPreferencesKey("demo_mode")
+        val KEY_ALERT_THRESHOLD = floatPreferencesKey("risk_alert_threshold")
+        val KEY_CAPITAL_INR = doublePreferencesKey("portfolio_capital_inr")
+        val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
+        val KEY_CURRENCY_CODE = stringPreferencesKey("currency_code")
+        val KEY_REDUCED_MOTION = booleanPreferencesKey("reduced_motion_override")
+        val KEY_BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_enabled")
 
         internal fun resolveBaseUrl(
             savedUrl: String?,
@@ -60,6 +68,30 @@ class SettingsDataStore(private val context: Context) {
         preferences[KEY_DEMO_MODE] ?: false
     }
 
+    val riskAlertThreshold: Flow<Float> = context.settingsDataStore.data.map { preferences ->
+        preferences[KEY_ALERT_THRESHOLD] ?: 43.5f
+    }
+
+    val portfolioCapitalInr: Flow<Double> = context.settingsDataStore.data.map { preferences ->
+        preferences[KEY_CAPITAL_INR] ?: 500_000.0
+    }
+
+    val themeMode: Flow<String> = context.settingsDataStore.data.map { preferences ->
+        preferences[KEY_THEME_MODE] ?: "dark"
+    }
+
+    val currencyCode: Flow<String> = context.settingsDataStore.data.map { preferences ->
+        preferences[KEY_CURRENCY_CODE] ?: "INR"
+    }
+
+    val reducedMotionOverride: Flow<Boolean> = context.settingsDataStore.data.map { preferences ->
+        preferences[KEY_REDUCED_MOTION] ?: false
+    }
+
+    val biometricEnabled: Flow<Boolean> = context.settingsDataStore.data.map { preferences ->
+        preferences[KEY_BIOMETRIC_ENABLED] ?: false
+    }
+
     suspend fun saveBaseUrl(url: String) {
         context.settingsDataStore.edit { preferences ->
             val formatted = if (url.endsWith("/")) url else "$url/"
@@ -76,6 +108,42 @@ class SettingsDataStore(private val context: Context) {
     suspend fun saveDemoMode(enabled: Boolean) {
         context.settingsDataStore.edit { preferences ->
             preferences[KEY_DEMO_MODE] = enabled
+        }
+    }
+
+    suspend fun saveRiskAlertThreshold(thresholdPct: Float) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[KEY_ALERT_THRESHOLD] = thresholdPct.coerceIn(10f, 95f)
+        }
+    }
+
+    suspend fun savePortfolioCapitalInr(capitalInr: Double) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[KEY_CAPITAL_INR] = capitalInr.coerceAtLeast(10_000.0)
+        }
+    }
+
+    suspend fun saveThemeMode(mode: String) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[KEY_THEME_MODE] = if (mode in listOf("dark", "light", "system")) mode else "dark"
+        }
+    }
+
+    suspend fun saveCurrencyCode(code: String) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[KEY_CURRENCY_CODE] = if (code == "USD") "USD" else "INR"
+        }
+    }
+
+    suspend fun saveReducedMotionOverride(enabled: Boolean) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[KEY_REDUCED_MOTION] = enabled
+        }
+    }
+
+    suspend fun saveBiometricEnabled(enabled: Boolean) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[KEY_BIOMETRIC_ENABLED] = enabled
         }
     }
 }

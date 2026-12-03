@@ -125,6 +125,7 @@
                     </com.google.android.material.chip.ChipGroup>
 
                     <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/card_analytics_kpis"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="@dimen/spacing_12dp"
@@ -172,6 +173,7 @@
                                 android:orientation="vertical">
 
                                 <TextView
+                                    android:id="@+id/tv_benchmark_label"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/analytics_benchmark_return"
@@ -197,6 +199,7 @@
                                 android:orientation="vertical">
 
                                 <TextView
+                                    android:id="@+id/tv_relative_label"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/analytics_relative_return"
@@ -218,6 +221,7 @@
                     </com.google.android.material.card.MaterialCardView>
 
                     <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/card_analytics_insight"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="@dimen/spacing_12dp"
@@ -254,6 +258,7 @@
 
                     <!-- Performance Chart Card -->
                     <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/card_analytics_chart"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         app:cardBackgroundColor="@color/surface_card_dark"
@@ -342,6 +347,7 @@
 
                     <!-- Historical Regime Timeline Section -->
                     <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/card_analytics_regime"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/spacing_16dp"

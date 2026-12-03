@@ -16,9 +16,20 @@ MarketMind now includes a Python training and inference service alongside the ex
 
 All 15 CSVs in `backend/data/raw/` contribute model features: Brent, DXY, LTGILTBEES, historical gilt-fund NAV, gold futures, GoldBeES, India VIX, NIFTY 50, NIFTY BeES, the 10-year GSec clean-price series, S&P 500, TLT, US 10-year yield, US VIX, and USD/INR. The dataset audit reports each file's schema, dtypes, row counts, date range, duplicates, missing values, and aligned coverage.
 
-NIFTY 50 trading dates are the master calendar, spanning the available observations from 2007 through 2026. Other prices are aligned backward only when the latest quote is at most seven calendar days old. Pre-inception, stale, and unavailable prices remain missing; the pipeline never fabricates a common full history or drops an entire year to force an inner join. Foreign-market closes, USD/INR, and historical gilt-fund NAV features are lagged by one NIFTY session to avoid using information that was not available at the Indian close.
+NIFTY 50 trading dates are the master calendar, spanning the official archive's available observations from 1990 through 2026. The 1990–1995 observations predate the live NIFTY 50 and are retrospective historical values; some early rows have closing values only. Other prices are aligned backward only when the latest quote is at most seven calendar days old. Pre-inception, stale, and unavailable prices remain missing; the pipeline never fabricates a common full history or drops an entire year to force an inner join. Foreign-market closes, USD/INR, and historical gilt-fund NAV features are lagged by one NIFTY session to avoid using information that was not available at the Indian close.
 
 All source datasets are inputs, but they are not interchangeable investments. In particular, the 10-year GSec clean price is a feature, not a total-return bond investment. Historical backtesting uses NIFTY returns, GoldBeES where available (otherwise gold futures converted with USD/INR), and gilt ETF returns (otherwise the earlier gilt-fund NAV). Those proxy handoffs and their limitations are documented in the training report.
+
+### Downloading earlier market history
+
+The downloader gets NIFTY history from the official Nifty Indices historical-data archive and other available instruments from Yahoo Finance. It merges requested observations into existing CSVs and preserves local rows on overlapping dates. For example, to add data from 1990 through 2010 while retaining later observations:
+
+```powershell
+cd backend
+python -m scripts.download_data --start 1990-01-01 --end 2011-01-01
+```
+
+The end date is exclusive. The official archive's pre-live NIFTY values should be treated as retrospective, not contemporaneously tradable observations. The downloader does not retrain the saved models; run the training command below to evaluate and fit models on the extended calendar. Inspect source coverage with `python -m scripts.check_data`.
 
 ## Reproduce training
 
@@ -33,7 +44,7 @@ python -m marketmind.train
 python -m unittest discover -s tests
 ```
 
-Training writes model files and feature/label/training metadata under `backend/models/`, and the inspection report, engineered feature/label table, metrics, out-of-sample predictions, backtest series, and plots under `backend/reports/`. Run the training command again after replacing/updating source CSVs. No model is retrained when the API receives a request.
+Training writes model files and feature/label/training metadata under `backend/models/`, and the inspection report, engineered feature/label table, metrics, out-of-sample predictions, backtest series, and plots under `backend/reports/`. Run the training command again after replacing/updating source CSVs. Existing model artifacts and evaluation reports reflect their previous training run until regenerated. No model is retrained when the API receives a request.
 
 ## Method
 
@@ -53,9 +64,25 @@ Train models first, then from `backend/`:
 python -m uvicorn marketmind.api:app --host 0.0.0.0 --port 8000
 ```
 
+The API defaults to live mode for the local demo. It fetches the latest available Yahoo Finance daily bars for 13 model inputs, overlays them in memory on the historical CSV context, and caches the result for 15 minutes. It does not update or create CSV files. `GET /data-status` reports the feed and source dates. `gilt_fund` and `nse_gsec_10y` currently remain local-only inputs; this feed is not tick-by-tick or guaranteed real-time. If Yahoo Finance is unavailable or a required live symbol is missing, prediction endpoints return HTTP 503 rather than silently using stale data.
+
+To run without an external data connection, set `$env:MARKETMIND_DATA_MODE = "local"` before starting Uvicorn. Live mode is the default when this variable is unset.
+
+Risk responses can optionally include a Gemini Flash explanation of the existing risk and regime model outputs. In the PowerShell window where you start Uvicorn, set `GEMINI_API_KEY` first; the key is sent only from the backend to Google and is never placed in the Android app or source files:
+
+```powershell
+$secureKey = Read-Host "Gemini API key" -AsSecureString
+$env:GEMINI_API_KEY = [System.Net.NetworkCredential]::new("", $secureKey).Password
+Remove-Variable secureKey
+python -m uvicorn marketmind.api:app --host 0.0.0.0 --port 8000
+```
+
+The model defaults to `gemini-3.8-flash`; override it with `GEMINI_MODEL` if needed. Without a key, predictions continue normally and report `ai_explanation_status: "not_configured"`. Gemini errors are reported as `ai_explanation_status: "unavailable"` without suppressing the underlying prediction.
+
 Endpoints:
 
 - `GET /health`
+- `GET /data-status`
 - `GET /predict-risk`
 - `GET /market-regime`
 - `GET /portfolio-recommendation` (also `GET /portfolio/recommend` for the Android client)

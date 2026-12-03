@@ -1,33 +1,48 @@
 # Market crisis model evaluation
 
-- Model version: `1.1.0`
-- Training date (UTC): 2026-11-27T16:23:23.940525+00:00
+- Model version: `1.2.0`
+- Training date (UTC): 2026-12-02T16:53:05.518285+00:00
 - Source datasets used: 15 (all local CSVs)
-- Labeled years used for final deployment refit: 2007 to 2026
-- Final deployment LSTM label range: 2007-12-11 to 2026-11-12
+- Labeled years used for final deployment refit: 1990 to 2026
+- Final deployment LSTM label range: 1990-11-01 to 2026-11-12
 - Final deployment HMM feature range ends: 2026-11-27
-- Train: 2007-12-11 to 2021-02-10
-- Validation: 2021-02-25 to 2023-12-18
-- Unseen test: 2024-01-03 to 2026-11-12
+- Train: 1990-11-01 to 2016-02-08
+- Validation: 2016-02-23 to 2021-06-23
+- Unseen test: 2021-07-08 to 2026-11-12
 - Test metrics and backtest are computed before the post-evaluation full-history deployment refit.
-- Positive target rate: train 22.3%; validation 9.4%; test 6.5%
-- LSTM sequence length: 60 trading sessions
-- Validation-selected risk threshold: 0.4348
+- Positive target rate: train 35.3%; validation 9.9%; test 8.3%
+- LSTM sequence length: 20 trading sessions
+- Risk-watch threshold: 0.1316
+- Action threshold: 0.2268, sustained for 2 consecutive sessions
+- Thresholds: Median of three expanding chronological validation folds; watch uses F2 and action uses F0.5, constrained to be no lower than watch.
 
 ## Chronological test metrics
 
+The LSTM row uses the risk-watch threshold; sustained action-tier results are shown separately below. Baselines use their validation-selected F2 thresholds.
+
 | Model | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC | Brier |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| LSTM | 0.762 | 0.123 | 0.435 | 0.192 | 0.658 | 0.105 | 0.160 |
-| Logistic Regression | 0.065 | 0.065 | 1.000 | 0.123 | 0.633 | 0.103 | 0.929 |
-| Random Forest | 0.068 | 0.065 | 1.000 | 0.123 | 0.451 | 0.074 | 0.114 |
+| LSTM | 0.195 | 0.085 | 0.891 | 0.156 | 0.704 | 0.239 | 0.083 |
+| Logistic Regression | 0.547 | 0.127 | 0.755 | 0.217 | 0.666 | 0.135 | 0.081 |
+| Random Forest | 0.200 | 0.080 | 0.818 | 0.146 | 0.512 | 0.096 | 0.114 |
+
+## Two-level alert policy
+
+Validation thresholds were selected by expanding chronological folds. The watch tier uses F2 to emphasize recall; the action tier uses F0.5 to favor precision and requires consecutive-session confirmation.
+
+| Tier | Threshold | Test precision | Test recall | False episodes/year | False alert sessions/year |
+|---|---:|---:|---:|---:|---:|
+| Watch | 0.1316 | 0.085 | 0.891 | 3.93 | 196.75 |
+| Action | 0.2268 | 0.194 | 0.491 | 2.81 | 42.08 |
+
+Rolling-validation action-tier precision: 0.392; recall: 0.611; false alert episodes/year: 1.12.
 
 ## Test-period backtest
 
 | Strategy | Cumulative return | Max drawdown | Sharpe | Annualized volatility |
 |---|---:|---:|---:|---:|
-| Model strategy | 32.32% | -8.84% | 1.224 | 8.47% |
-| Fixed 60/20/20 | 33.89% | -11.78% | 1.076 | 10.18% |
+| Model strategy | 70.07% | -9.12% | 1.377 | 7.57% |
+| Fixed 60/20/20 | 74.84% | -11.78% | 1.169 | 9.50% |
 
 Transaction cost: 10 bps per unit of one-way turnover.
 
@@ -35,16 +50,16 @@ Transaction cost: 10 bps per unit of one-way turnover.
 
 | Regime | Observations | Mean daily NIFTY log return | Mean annualized 7-day volatility |
 |---|---:|---:|---:|
-| Calm | 990 | 0.00098 | 0.098 |
-| Volatile | 1630 | 0.00017 | 0.157 |
-| Bearish | 652 | -0.00019 | 0.377 |
+| Calm | 1880 | 0.00125 | 0.155 |
+| Volatile | 2628 | 0.00048 | 0.177 |
+| Bearish | 1635 | -0.00024 | 0.381 |
 
 ## Bearish-regime test days
 
 | Portfolio | Conditional cumulative return | Conditional max drawdown |
 |---|---:|---:|
-| Model strategy | 4.98% | -6.94% |
-| Fixed 60/20/20 | 10.98% | -8.02% |
+| Model strategy | 10.64% | -6.78% |
+| Fixed 60/20/20 | 18.30% | -8.02% |
 
 These conditional summaries compound only returns on dates whose close-time HMM signal was Bearish; they are not a contiguous holding-period return.
 
@@ -61,7 +76,8 @@ The `calibration_curve.png` artifact and Brier score summarize the class-weighte
 - The class-weighted sigmoid output is an uncalibrated risk score; Brier score and a test calibration curve are reported.
 - The final deployment artifacts are refit on all labeled observations through the latest available year after the untouched test evaluation. Reported test metrics are from the pre-refit model; in-sample historical scores from the full-data artifact are not independent performance evidence.
 - The preprocessing audit marked isolated extreme reversal records as unavailable without changing source files: {'goldbees.csv': 2, 'niftybees.csv': 2}.
-- At the validation-selected F2 threshold, the LSTM produced 142 false elevated-risk alerts on the unseen test period; precision is limited.
+- LSTM validation PR-AUC (0.486) and unseen-test PR-AUC (0.239) differ materially; the test-period result may reflect market-regime distribution shift and requires rolling validation.
+- At the validation-selected F2 threshold, the LSTM produced 1052 false elevated-risk alerts on the unseen test period; precision is limited.
 - The model-adjusted strategy had lower cumulative return than the fixed 60/20/20 benchmark on this unseen test period.
 
 This is a research prototype, not investment advice. It does not guarantee returns.

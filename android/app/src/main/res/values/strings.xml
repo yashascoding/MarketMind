@@ -88,8 +88,14 @@
     <string name="risk_level_moderate">Moderate Risk</string>
     <string name="risk_level_high">Elevated Risk</string>
     <string name="risk_level_critical">Critical Risk</string>
+    <string name="risk_tier_watch">Risk Watch</string>
+    <string name="risk_tier_action">Sustained Risk Alert</string>
     <string name="risk_probability_format">%1$.1f%%</string>
     <string name="risk_no_data">Waiting for market risk data</string>
+    <string name="risk_ai_explanation_format">Gemini Flash: %1$s</string>
+    <string name="risk_ai_not_configured">Gemini Flash is not configured. Set GEMINI_API_KEY in the backend environment.</string>
+    <string name="risk_ai_unavailable">Gemini Flash explanation unavailable: %1$s</string>
+    <string name="risk_ai_unknown_error">Unknown error</string>
 
     <!-- Regime Section -->
     <string name="regime_title">Market Regime Detection</string>
@@ -176,4 +182,37 @@
     <string name="period_6m">6M</string>
     <string name="period_1y">1Y</string>
     <string name="period_all">ALL</string>
+
+    <!-- Navigation & New Features -->
+    <string name="nav_model_lab">AI Lab</string>
+    <string name="nav_regime_guide">Regime Playbook</string>
+    <string name="action_close">Close</string>
+    <string name="asset_sheet_trend_label">14-SESSION TREND PREVIEW</string>
+    <string name="asset_tap_hint">Tap any card to inspect trend details</string>
+    <string name="regime_posteriors_label">HMM POSTERIOR WEIGHTS</string>
+    <string name="regime_playbook_cta">Explore Regimes &amp; Rules</string>
+
+    <!-- Interactive Portfolio Simulator -->
+    <string name="portfolio_sim_title">Interactive Holdings Simulator</string>
+    <string name="portfolio_sim_subtitle">Slide your portfolio weights (auto-balanced to 100%) to test live rebalancing</string>
+    <string name="portfolio_sim_action">Run Rebalance Simulation</string>
+    <string name="portfolio_sim_reset">Reset to Benchmark</string>
+    <string name="portfolio_slice_hint">Tap a donut slice or row to inspect weights</string>
+
+    <!-- AI Model Lab -->
+    <string name="model_lab_title">AI Model Lab</string>
+    <string name="model_lab_subtitle">LSTM Risk &amp; HMM Telemetry</string>
+    <string name="model_lab_pipeline_title">3-Stage Inference Pipeline</string>
+    <string name="model_lab_duel_title">Out-of-Sample Model Duel</string>
+    <string name="model_lab_backtest_title">Test Backtest vs 60/20/20</string>
+    <string name="model_lab_sandbox_title">Policy Stress Sandbox</string>
+    <string name="model_lab_sandbox_hint">Drag risk probability and pick a market regime to preview target weights</string>
+
+    <!-- Regime & Risk Playbook -->
+    <string name="playbook_subtitle">How MarketMind classifies volatility regimes and sizes defensive shifts</string>
+    <string name="settings_preset_emulator">Emulator (10.0.2.2)</string>
+    <string name="settings_preset_usb">USB (127.0.0.1)</string>
+    <string name="settings_account_section">Signed-In Profile</string>
+    <string name="settings_demo_account">Demo Explorer Session</string>
+    <string name="settings_demo_account_sub">Using sample predictions without Firebase account sign-in</string>
 </resources>

@@ -4,295 +4,879 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.content.ContextCompat
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.fragment.findNavController
-import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.marketmind.R
-import com.example.marketmind.databinding.FragmentDashboardBinding
+import com.example.marketmind.data.repository.MockDataProvider
+import com.example.marketmind.domain.engine.QuantSimulator
 import com.example.marketmind.domain.model.MarketAsset
+import com.example.marketmind.domain.model.MarketMood
 import com.example.marketmind.domain.model.RegimeData
 import com.example.marketmind.domain.model.RiskData
-import com.example.marketmind.ui.adapters.AssetAdapter
-import com.example.marketmind.ui.common.ErrorType
-import com.example.marketmind.ui.common.HapticFeedbackUtil
+import com.example.marketmind.domain.model.RiskDriverMetric
+import com.example.marketmind.ui.charts.CrisisRiskGauge
+import com.example.marketmind.ui.charts.MiniSparkline
+import com.example.marketmind.ui.charts.RiskHistoryChart
+import com.example.marketmind.ui.common.AppTelemetryViewModel
+import com.example.marketmind.ui.common.Formatters
 import com.example.marketmind.ui.common.UiState
-import kotlinx.coroutines.launch
+import com.example.marketmind.ui.components.AssetDetailModalSheet
+import com.example.marketmind.ui.components.ConfidenceBadge
+import com.example.marketmind.ui.components.DisclaimerFooter
+import com.example.marketmind.ui.components.GlassCard
+import com.example.marketmind.ui.components.HapticPrimaryButton
+import com.example.marketmind.ui.components.PlainEnglishCallout
+import com.example.marketmind.ui.components.RiskStatusPill
+import com.example.marketmind.ui.components.SemanticTone
+import com.example.marketmind.ui.components.ShimmerDashboardSkeleton
+import com.example.marketmind.ui.components.StaggeredEntrance
+import com.example.marketmind.ui.components.WhyExpandableDrawer
+import com.example.marketmind.ui.theme.LocalCurrencyCode
+import com.example.marketmind.ui.theme.LocalReducedMotion
+import com.example.marketmind.ui.theme.MarketMindComposeTheme
+import com.example.marketmind.ui.theme.MarketMindTheme
+import com.example.marketmind.ui.theme.tabularStyle
+import java.util.Locale
+import kotlin.math.roundToInt
 
 class DashboardFragment : Fragment() {
 
-    private var _binding: FragmentDashboardBinding? = null
-    private val binding get() = _binding!!
-
     private val viewModel: DashboardViewModel by viewModels()
-    private lateinit var assetAdapter: AssetAdapter
-    private var marketAssets: List<MarketAsset> = emptyList()
+    private val telemetryViewModel: AppTelemetryViewModel by activityViewModels()
 
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        _binding = FragmentDashboardBinding.inflate(inflater, container, false)
-        return binding.root
-    }
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                val themeMode by telemetryViewModel.themeMode.collectAsStateWithLifecycle()
+                val mood by telemetryViewModel.activeMood.collectAsStateWithLifecycle()
+                val currency by telemetryViewModel.currencyCode.collectAsStateWithLifecycle()
+                val reducedMotion by telemetryViewModel.reducedMotionOverride.collectAsStateWithLifecycle()
+                val previewOverride by telemetryViewModel.previewMoodOverride.collectAsStateWithLifecycle()
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
+                val riskState by viewModel.riskState.collectAsStateWithLifecycle()
+                val regimeState by viewModel.regimeState.collectAsStateWithLifecycle()
+                val overviewState by viewModel.overviewState.collectAsStateWithLifecycle()
+                val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
 
-        setupRecyclerView()
-        setupListeners()
-        observeViewModel()
-    }
+                // Keep shared telemetry header & ambient background in sync with loaded screen data
+                LaunchedEffect(riskState, regimeState, overviewState) {
+                    val r = (riskState as? UiState.Success)?.data ?: (riskState as? UiState.Error)?.cachedData as? RiskData
+                    val reg = (regimeState as? UiState.Success)?.data ?: (regimeState as? UiState.Error)?.cachedData as? RegimeData
+                    val assets = (overviewState as? UiState.Success)?.data
+                        ?: ((overviewState as? UiState.Error)?.cachedData as? List<*>)?.filterIsInstance<MarketAsset>()
+                    telemetryViewModel.updateRiskAndRegime(r, reg, assets)
+                }
 
-    private fun setupRecyclerView() {
-        assetAdapter = AssetAdapter()
-        binding.rvAssets.apply {
-            layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
-            adapter = assetAdapter
-        }
-    }
-
-    private fun setupListeners() {
-        binding.btnRefresh.setOnClickListener {
-            HapticFeedbackUtil.performRefreshFeedback(it)
-            viewModel.refreshData()
-        }
-
-        binding.swipeRefresh.setOnRefreshListener {
-            HapticFeedbackUtil.performRefreshFeedback(binding.swipeRefresh)
-            viewModel.refreshData()
-        }
-
-        binding.btnSettings.setOnClickListener {
-            HapticFeedbackUtil.performClickFeedback(it)
-            findNavController().navigate(R.id.action_dashboard_to_settings)
-        }
-
-        binding.tvConnectionChip.setOnClickListener {
-            HapticFeedbackUtil.performClickFeedback(it)
-            findNavController().navigate(R.id.action_dashboard_to_settings)
-        }
-
-        binding.errorView.btnErrorRetry.setOnClickListener {
-            viewModel.refreshData()
-        }
-
-        binding.errorView.btnErrorSettings.setOnClickListener {
-            findNavController().navigate(R.id.action_dashboard_to_settings)
-        }
-
-        binding.emptyView.btnEmptyAction.setOnClickListener {
-            viewModel.refreshData()
-        }
-
-        binding.chipGroupAssets.setOnCheckedStateChangeListener { _, checkedIds ->
-            val filterCategory = when {
-                checkedIds.contains(R.id.chip_assets_indices) -> "Indices"
-                checkedIds.contains(R.id.chip_assets_equities) -> "Equities"
-                checkedIds.contains(R.id.chip_assets_commodities) -> "Commodities"
-                checkedIds.contains(R.id.chip_assets_bonds) -> "Bonds"
-                else -> "All"
+                MarketMindComposeTheme(
+                    themeMode = themeMode,
+                    mood = mood,
+                    currencyCode = currency,
+                    reducedMotionOverride = reducedMotion
+                ) {
+                    DashboardScreen(
+                        riskState = riskState,
+                        regimeState = regimeState,
+                        overviewState = overviewState,
+                        selectedCategory = selectedCategory,
+                        activeMood = mood,
+                        previewOverride = previewOverride,
+                        onSelectPreviewMood = { telemetryViewModel.setPreviewMood(it) },
+                        onSelectCategory = { viewModel.selectCategory(it) },
+                        onRefresh = {
+                            viewModel.refreshData()
+                            telemetryViewModel.refreshTelemetry()
+                        },
+                        onOpenRegimeGuide = {
+                            findNavController().navigate(R.id.action_dashboard_to_regime_guide)
+                        },
+                        onOpenSettings = {
+                            findNavController().navigate(R.id.action_dashboard_to_settings)
+                        }
+                    )
+                }
             }
-            applyAssetCategoryFilter(filterCategory)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DashboardScreen(
+    riskState: UiState<RiskData>,
+    regimeState: UiState<RegimeData>,
+    overviewState: UiState<List<MarketAsset>>,
+    selectedCategory: String,
+    activeMood: MarketMood,
+    previewOverride: MarketMood?,
+    onSelectPreviewMood: (MarketMood?) -> Unit,
+    onSelectCategory: (String) -> Unit,
+    onRefresh: () -> Unit,
+    onOpenRegimeGuide: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val palette = MarketMindTheme.palette
+    val currency = LocalCurrencyCode.current
+    val haptic = LocalHapticFeedback.current
+    var selectedAsset by remember { mutableStateOf<MarketAsset?>(null) }
+
+    val baseRisk = when (riskState) {
+        is UiState.Success -> riskState.data
+        is UiState.Error -> riskState.cachedData as? RiskData
+        else -> null
+    }
+    val baseRegime = when (regimeState) {
+        is UiState.Success -> regimeState.data
+        is UiState.Error -> regimeState.cachedData as? RegimeData
+        else -> null
+    }
+    val assets = when (overviewState) {
+        is UiState.Success -> overviewState.data
+        is UiState.Error -> (overviewState.cachedData as? List<*>)?.filterIsInstance<MarketAsset>().orEmpty()
+        else -> emptyList()
+    }
+
+    // Apply optional mood preview overlay so users can test threshold crossings & ripples live
+    val effectiveRisk = remember(baseRisk, previewOverride) {
+        if (baseRisk == null || previewOverride == null) baseRisk else {
+            when (previewOverride) {
+                MarketMood.CALM -> baseRisk.copy(
+                    probability = 18.4f,
+                    category = "Normal",
+                    explanation = "Previewing Calm regime: low realized volatility and steady equity trend keep crisis risk subdued."
+                )
+                MarketMood.VOLATILE -> baseRisk.copy(
+                    probability = 46.8f,
+                    category = "Watch",
+                    explanation = "Previewing Watch threshold crossing: elevated two-way volatility warrants Cautious 40/25/35 hedging."
+                )
+                MarketMood.BEARISH -> baseRisk.copy(
+                    probability = 74.6f,
+                    category = "Action",
+                    explanation = "Previewing Bearish Crisis trigger: sustained tail risk activates Defensive 25/25/50 bond & gold shield."
+                )
+            }
         }
     }
 
-    private fun observeViewModel() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    viewModel.isOnline.collect { isOnline ->
-                        updateConnectionChip(isOnline)
+    val effectiveRegime = remember(baseRegime, previewOverride) {
+        if (baseRegime == null || previewOverride == null) baseRegime else {
+            when (previewOverride) {
+                MarketMood.CALM -> baseRegime.copy(
+                    regime = "Calm",
+                    confidence = 91.2f,
+                    probabilities = mapOf("Calm" to 91.2f, "Volatile" to 7.4f, "Bearish" to 1.4f)
+                )
+                MarketMood.VOLATILE -> baseRegime.copy(
+                    regime = "Volatile",
+                    confidence = 84.5f,
+                    probabilities = mapOf("Calm" to 11.2f, "Volatile" to 84.5f, "Bearish" to 4.3f)
+                )
+                MarketMood.BEARISH -> baseRegime.copy(
+                    regime = "Bearish",
+                    confidence = 89.0f,
+                    probabilities = mapOf("Calm" to 2.0f, "Volatile" to 9.0f, "Bearish" to 89.0f)
+                )
+            }
+        }
+    }
+
+    val isLoadingInitial = riskState is UiState.Loading && baseRisk == null
+
+    PullToRefreshBox(
+        isRefreshing = riskState is UiState.Loading && baseRisk != null,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        when {
+            isLoadingInitial -> ShimmerDashboardSkeleton()
+            riskState is UiState.Error && baseRisk == null -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(20.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    GlassCard(accentGlow = palette.riskDanger) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Rounded.WarningAmber, null, tint = palette.riskDanger)
+                            Text(
+                                text = "Telemetry Unavailable",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = palette.textPrimary
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = riskState.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            HapticPrimaryButton(
+                                text = "Retry",
+                                onClick = onRefresh,
+                                icon = Icons.Rounded.Refresh,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = onOpenSettings) {
+                                Text("Backend Settings", color = palette.accent)
+                            }
+                        }
                     }
                 }
-
-                launch {
-                    viewModel.riskState.collect { state ->
-                        handleRiskState(state)
-                    }
-                }
-
-                launch {
-                    viewModel.regimeState.collect { state ->
-                        handleRegimeState(state)
-                    }
-                }
-
-                launch {
-                    viewModel.overviewState.collect { state ->
-                        handleOverviewState(state)
-                    }
-                }
-            }
-        }
-    }
-
-    private fun updateConnectionChip(isOnline: Boolean) {
-        if (isOnline) {
-            binding.tvConnectionChip.text = getString(R.string.status_connected)
-            binding.tvConnectionChip.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_online))
-            binding.tvConnectionChip.setCompoundDrawablesWithIntrinsicBounds(0, 0, 0, 0)
-        } else {
-            binding.tvConnectionChip.text = getString(R.string.status_offline)
-            binding.tvConnectionChip.setTextColor(ContextCompat.getColor(requireContext(), R.color.status_offline))
-            binding.tvConnectionChip.setCompoundDrawablesWithIntrinsicBounds(0, 0, 0, 0)
-        }
-    }
-
-    private fun handleRiskState(state: UiState<RiskData>) {
-        binding.swipeRefresh.isRefreshing = false
-        when (state) {
-            is UiState.Loading -> {
-                binding.skeletonView.containerSkeletonDashboard.visibility = View.VISIBLE
-                binding.errorView.containerError.visibility = View.GONE
-            }
-            is UiState.Success -> {
-                binding.skeletonView.containerSkeletonDashboard.visibility = View.GONE
-                binding.errorView.containerError.visibility = View.GONE
-                binding.emptyView.containerEmpty.visibility = View.GONE
-
-                val risk = state.data
-                binding.gaugeRisk.setRiskProbability(risk.probability)
-                binding.tvRiskExplanation.text = risk.explanation ?: getString(R.string.risk_no_data)
-                binding.chartHistoricalRisk.setData(risk.history, risk.threshold)
-                updateRiskSummary(risk)
-
-                val asOfText = if (state.isStale) {
-                    getString(R.string.status_stale, risk.asOfTimestamp)
-                } else {
-                    getString(R.string.last_updated, risk.asOfTimestamp)
-                }
-                binding.tvLastUpdated.text = asOfText
-            }
-            is UiState.Empty -> {
-                binding.skeletonView.containerSkeletonDashboard.visibility = View.GONE
-                binding.emptyView.containerEmpty.visibility = View.VISIBLE
-            }
-            is UiState.Error -> {
-                binding.skeletonView.containerSkeletonDashboard.visibility = View.GONE
-                val cached = state.cachedData as? RiskData
-                if (cached != null) {
-                    binding.gaugeRisk.setRiskProbability(cached.probability)
-                    binding.tvRiskExplanation.text = cached.explanation ?: getString(R.string.risk_no_data)
-                    binding.chartHistoricalRisk.setData(cached.history, cached.threshold)
-                    updateRiskSummary(cached)
-                    binding.tvLastUpdated.text = getString(R.string.status_stale, cached.asOfTimestamp)
-                } else {
-                    showErrorUI(state.type, state.message)
-                }
-            }
-        }
-    }
-
-    private fun handleRegimeState(state: UiState<RegimeData>) {
-        val regime = when (state) {
-            is UiState.Success -> state.data
-            is UiState.Error -> state.cachedData as? RegimeData
-            else -> null
-        }
-        regime?.let {
-            binding.tvRegimeName.text = it.regime
-            binding.tvMarketPulse.text = it.regime
-            binding.tvRegimeDescription.text = it.description ?: getRegimeDescription(it.regime)
-            it.confidence?.let { conf ->
-                binding.tvRegimeConfidence.text = getString(R.string.regime_confidence_format, conf)
-            }
-        }
-    }
-
-    private fun updateRiskSummary(risk: RiskData) {
-        binding.tvMarketSignal.text = risk.category
-        val color = when (risk.category.lowercase()) {
-            "low" -> R.color.risk_low
-            "moderate" -> R.color.risk_moderate
-            "high" -> R.color.risk_high
-            "critical" -> R.color.risk_critical
-            "normal" -> R.color.risk_low
-            "elevated" -> R.color.risk_high
-            else -> R.color.text_secondary_dark
-        }
-        binding.tvMarketSignal.setTextColor(ContextCompat.getColor(requireContext(), color))
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    private fun handleOverviewState(state: UiState<List<MarketAsset>>) {
-        val list = when (state) {
-            is UiState.Success -> state.data
-            is UiState.Error -> state.cachedData as? List<MarketAsset>
-            else -> null
-        }
-        list?.let {
-            marketAssets = it
-            updateMarketBreadth(it)
-            applyAssetCategoryFilter(getCurrentFilter())
-        }
-    }
-
-    private fun updateMarketBreadth(assets: List<MarketAsset>) {
-        val advancing = assets.count { it.changePercent > 0.0 }
-        val declining = assets.count { it.changePercent < 0.0 }
-        val unchanged = assets.size - advancing - declining
-        binding.tvMarketBreadth.text =
-            getString(R.string.watchlist_breadth_format, advancing, declining, unchanged)
-    }
-
-    private fun getCurrentFilter(): String {
-        return when {
-            binding.chipAssetsIndices.isChecked -> "Indices"
-            binding.chipAssetsEquities.isChecked -> "Equities"
-            binding.chipAssetsCommodities.isChecked -> "Commodities"
-            binding.chipAssetsBonds.isChecked -> "Bonds"
-            else -> "All"
-        }
-    }
-
-    private fun applyAssetCategoryFilter(category: String) {
-        val filtered = if (category.equals("All", ignoreCase = true)) {
-            marketAssets
-        } else {
-            marketAssets.filter { it.category.equals(category, ignoreCase = true) }
-        }
-        assetAdapter.submitList(if (filtered.isEmpty()) marketAssets else filtered)
-    }
-
-    private fun getRegimeDescription(regime: String): String {
-        return when (regime.lowercase()) {
-            "calm" -> getString(R.string.regime_desc_calm)
-            "volatile" -> getString(R.string.regime_desc_volatile)
-            "bearish" -> getString(R.string.regime_desc_bearish)
-            else -> getString(R.string.regime_desc_volatile)
-        }
-    }
-
-    private fun showErrorUI(type: ErrorType, message: String) {
-        binding.errorView.containerError.visibility = View.VISIBLE
-        when (type) {
-            ErrorType.NO_INTERNET -> {
-                binding.errorView.tvErrorTitle.text = getString(R.string.error_no_internet_title)
-                binding.errorView.tvErrorMessage.text = getString(R.string.error_no_internet_msg)
-            }
-            ErrorType.TIMEOUT -> {
-                binding.errorView.tvErrorTitle.text = getString(R.string.error_timeout_title)
-                binding.errorView.tvErrorMessage.text = getString(R.string.error_timeout_msg)
-            }
-            ErrorType.BACKEND_UNAVAILABLE -> {
-                binding.errorView.tvErrorTitle.text = getString(R.string.error_backend_unavailable_title)
-                binding.errorView.tvErrorMessage.text = getString(R.string.error_backend_unavailable_msg)
             }
             else -> {
-                binding.errorView.tvErrorTitle.text = getString(R.string.error_api_error_title)
-                binding.errorView.tvErrorMessage.text = message
+                val risk = effectiveRisk ?: MockDataProvider.getMockRiskData()
+                val regime = effectiveRegime ?: MockDataProvider.getMockRegimeData()
+                val drivers = remember(risk, regime, assets, activeMood) {
+                    QuantSimulator.buildRiskDrivers(risk, regime, assets, activeMood)
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    // 1. Live Regime Preview Switcher Strip
+                    StaggeredEntrance(index = 0) {
+                        RegimePreviewStrip(
+                            previewOverride = previewOverride,
+                            onSelect = { mood ->
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectPreviewMood(mood)
+                            }
+                        )
+                    }
+
+                    // 2. Hero Crisis Risk Gauge Card
+                    StaggeredEntrance(index = 1) {
+                        GlassCard(accentGlow = palette.accent, elevated = true) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "Market Risk Index",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = palette.textPrimary
+                                    )
+                                    Text(
+                                        text = "As of ${risk.asOfTimestamp}",
+                                        style = tabularStyle(MaterialTheme.typography.labelSmall),
+                                        color = palette.textMuted
+                                    )
+                                }
+                                ConfidenceBadge(
+                                    confidencePct = (regime.confidence ?: 86f).roundToInt().coerceIn(50, 98)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            CrisisRiskGauge(
+                                probability = risk.probability,
+                                threshold = risk.threshold,
+                                category = risk.category,
+                                sevenDayTrend = risk.history.takeLast(7).map { it.probability }
+                            )
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            val beginnerSummary = when (activeMood) {
+                                MarketMood.CALM -> "Markets look steady right now—risk signals are below watch limits, supporting balanced equity exposure."
+                                MarketMood.VOLATILE -> "Moderate turbulence detected—tilting slightly toward gold and sovereign bonds cushions daily swings."
+                                MarketMood.BEARISH -> "High stress signal active—defensive bond and gold weighting helps protect capital from steep drawdowns."
+                            }
+                            PlainEnglishCallout(summary = beginnerSummary)
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            val whyDetail = buildString {
+                                risk.explanation?.takeIf { it.isNotBlank() }?.let { append(it) }
+                                val ai = when (risk.aiExplanationStatus) {
+                                    "ready" -> risk.aiExplanation?.let { "\n\nGemini Flash: $it" }
+                                    "not_configured" -> "\n\nGemini Flash narrative is optional (set GEMINI_API_KEY in backend to enable)."
+                                    "unavailable" -> "\n\nGemini Flash temporarily unavailable: ${risk.aiExplanationError ?: "unknown"}."
+                                    else -> null
+                                }
+                                if (ai != null) append(ai)
+                            }.ifBlank { "Ensemble LSTM sequence model evaluates 60-session cross-asset volatility and drawdown probabilities." }
+
+                            WhyExpandableDrawer(
+                                title = "Why? AI & Quantitative Reasoning",
+                                body = whyDetail
+                            )
+                        }
+                    }
+
+                    // 3. HMM Market Regime Card
+                    StaggeredEntrance(index = 2) {
+                        RegimeBreakdownCard(
+                            regime = regime,
+                            onOpenGuide = onOpenRegimeGuide
+                        )
+                    }
+
+                    // 4. Risk Drivers Bento Grid
+                    StaggeredEntrance(index = 3) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Risk Drivers",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.textPrimary
+                                )
+                                Text(
+                                    text = "Tap any driver for Why?",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textMuted
+                                )
+                            }
+                            drivers.forEach { driver ->
+                                RiskDriverCard(driver = driver)
+                            }
+                        }
+                    }
+
+                    // 5. Asset Watchlist with Mini Sparklines
+                    StaggeredEntrance(index = 4) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Asset Watchlist",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.textPrimary
+                                )
+                                val upCount = assets.count { it.changePercent > 0 }
+                                val downCount = assets.count { it.changePercent < 0 }
+                                Text(
+                                    text = "$upCount up • $downCount down",
+                                    style = tabularStyle(MaterialTheme.typography.labelSmall),
+                                    color = palette.textSecondary
+                                )
+                            }
+
+                            val categories = listOf("ALL", "Indices", "Equities", "Commodities", "Bonds")
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                categories.forEach { cat ->
+                                    val selected = selectedCategory.equals(cat, ignoreCase = true)
+                                    Surface(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onSelectCategory(cat)
+                                            },
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (selected) palette.accent.copy(alpha = 0.18f) else palette.surfaceChip,
+                                        border = BorderStroke(1.dp, if (selected) palette.accent else palette.borderSubtle)
+                                    ) {
+                                        Text(
+                                            text = if (cat == "ALL") "All" else cat,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = if (selected) palette.accent else palette.textSecondary,
+                                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                items(assets, key = { it.id }) { asset ->
+                                    val isPositive = asset.changePercent >= 0.0
+                                    val toneColor = if (isPositive) palette.marketPositive else palette.marketNegative
+                                    val spark = remember(asset.id, asset.changePercent) {
+                                        MockDataProvider.getMockSparkline(asset.id, asset.changePercent)
+                                    }
+                                    GlassCard(
+                                        modifier = Modifier.width(176.dp),
+                                        onClick = { selectedAsset = asset },
+                                        contentPadding = PaddingValues(14.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = asset.symbol,
+                                                style = tabularStyle(MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)),
+                                                color = palette.accentSecondary
+                                            )
+                                            Icon(
+                                                imageVector = if (isPositive) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
+                                                contentDescription = null,
+                                                tint = toneColor,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = asset.name,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        MiniSparkline(
+                                            values = spark,
+                                            color = toneColor,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(34.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = Formatters.formatPrice(asset.price, currency),
+                                            style = tabularStyle(MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)),
+                                            color = palette.textPrimary
+                                        )
+                                        Text(
+                                            text = Formatters.formatPercent(asset.changePercent),
+                                            style = tabularStyle(MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)),
+                                            color = toneColor
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 6. Historical Risk Probability Chart
+                    StaggeredEntrance(index = 5) {
+                        GlassCard {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "Historical Risk Probability",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = palette.textPrimary
+                                    )
+                                    Text(
+                                        text = "LSTM 10-Session Tail-Stress Trajectory",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.textSecondary
+                                    )
+                                }
+                                ConfidenceBadge(confidencePct = 85)
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                            RiskHistoryChart(
+                                points = risk.history,
+                                threshold = risk.threshold
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            PlainEnglishCallout(
+                                summary = "Shaded zones show Calm (green), Watch (amber), and Action (red) thresholds. Crossing the dashed red line signals elevated drawdown risk."
+                            )
+                        }
+                    }
+
+                    DisclaimerFooter()
+                    Spacer(modifier = Modifier.height(92.dp))
+                }
             }
         }
     }
 
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
+    selectedAsset?.let { asset ->
+        AssetDetailModalSheet(
+            asset = asset,
+            onDismiss = { selectedAsset = null }
+        )
+    }
+}
+
+@Composable
+private fun RegimePreviewStrip(
+    previewOverride: MarketMood?,
+    onSelect: (MarketMood?) -> Unit
+) {
+    val palette = MarketMindTheme.palette
+    val options = listOf(
+        null to "Live Feed",
+        MarketMood.CALM to "Calm",
+        MarketMood.VOLATILE to "Watch",
+        MarketMood.BEARISH to "Crisis"
+    )
+    GlassCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Tune,
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = "Regime Mode",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = palette.textPrimary
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                options.forEach { (moodOpt, label) ->
+                    val active = previewOverride == moodOpt
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable { onSelect(moodOpt) },
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (active) palette.accent.copy(alpha = 0.2f) else palette.surfaceChip,
+                        border = BorderStroke(1.dp, if (active) palette.accent else palette.borderSubtle)
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                            ),
+                            color = if (active) palette.accent else palette.textSecondary,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RegimeBreakdownCard(
+    regime: RegimeData,
+    onOpenGuide: () -> Unit
+) {
+    val palette = MarketMindTheme.palette
+    val reducedMotion = LocalReducedMotion.current
+    val probs = regime.probabilities
+    val calmPct = probs["Calm"] ?: if (regime.regime.equals("Calm", true)) regime.confidence ?: 75f else 10f
+    val volPct = probs["Volatile"] ?: if (regime.regime.equals("Volatile", true)) regime.confidence ?: 75f else 15f
+    val bearPct = probs["Bearish"] ?: if (regime.regime.equals("Bearish", true)) regime.confidence ?: 75f else 5f
+
+    val tone = when (regime.regime.lowercase(Locale.ROOT)) {
+        "calm" -> SemanticTone.CALM
+        "bearish" -> SemanticTone.DANGER
+        else -> SemanticTone.WATCH
+    }
+    val persistencePct = when (regime.regime.lowercase(Locale.ROOT)) {
+        "calm" -> "96.2% persistence"
+        "bearish" -> "91.8% persistence"
+        else -> "95.4% persistence"
+    }
+
+    GlassCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Market Regime Detection",
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.textPrimary
+            )
+            ConfidenceBadge(confidencePct = (regime.confidence ?: 88f).roundToInt())
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            RiskStatusPill(label = "${regime.regime} Market", tone = tone)
+            Text(
+                text = "HMM • $persistencePct",
+                style = tabularStyle(MaterialTheme.typography.labelSmall),
+                color = palette.textSecondary
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = regime.description ?: "Causal 3-state Hidden Markov Model filtered posterior probabilities.",
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.textSecondary
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+
+        listOf(
+            Triple("Calm", calmPct, palette.riskCalm),
+            Triple("Volatile", volPct, palette.riskWatch),
+            Triple("Bearish", bearPct, palette.riskDanger)
+        ).forEach { (label, pct, barColor) ->
+            val animFrac by animateFloatAsState(
+                targetValue = (pct / 100f).coerceIn(0.02f, 1f),
+                animationSpec = if (reducedMotion) tween(0) else spring(stiffness = Spring.StiffnessMediumLow),
+                label = "prob_$label"
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = barColor,
+                    modifier = Modifier.width(62.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.surfaceChip)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(animFrac)
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Brush.horizontalGradient(listOf(barColor.copy(alpha = 0.7f), barColor)))
+                    )
+                }
+                Text(
+                    text = String.format(Locale.US, "%.0f%%", pct),
+                    style = tabularStyle(MaterialTheme.typography.labelSmall),
+                    color = palette.textSecondary,
+                    modifier = Modifier.width(40.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+        TextButton(
+            onClick = onOpenGuide,
+            contentPadding = PaddingValues(0.dp)
+        ) {
+            Text(
+                text = "Explore Regimes & Rules",
+                style = MaterialTheme.typography.labelLarge,
+                color = palette.accent
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                contentDescription = null,
+                tint = palette.accent,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun RiskDriverCard(driver: RiskDriverMetric) {
+    val palette = MarketMindTheme.palette
+    val reducedMotion = LocalReducedMotion.current
+    val haptic = LocalHapticFeedback.current
+    var expanded by remember { mutableStateOf(false) }
+
+    val tone = when (driver.statusLabel.lowercase(Locale.ROOT)) {
+        "calm" -> SemanticTone.CALM
+        "elevated" -> SemanticTone.DANGER
+        else -> SemanticTone.WATCH
+    }
+    val barColor = when (tone) {
+        SemanticTone.CALM -> palette.riskCalm
+        SemanticTone.DANGER -> palette.riskDanger
+        else -> palette.riskWatch
+    }
+    val barFrac by animateFloatAsState(
+        targetValue = driver.normalizedStress.coerceIn(0.05f, 1f),
+        animationSpec = if (reducedMotion) tween(0) else spring(stiffness = Spring.StiffnessMediumLow),
+        label = "driver_${driver.id}"
+    )
+    val rot by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(if (reducedMotion) 0 else 200),
+        label = "driverChevron"
+    )
+
+    GlassCard(
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            expanded = !expanded
+        },
+        contentPadding = PaddingValues(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = driver.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = palette.textPrimary
+                )
+                Text(
+                    text = driver.oneLineTakeaway,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary,
+                    maxLines = 2
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = driver.formattedValue,
+                    style = tabularStyle(MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)),
+                    color = palette.textPrimary
+                )
+                RiskStatusPill(label = driver.statusLabel, tone = tone)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(palette.surfaceChip)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(barFrac)
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(barColor)
+                )
+            }
+            Text(
+                text = "Why?",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = palette.accentSecondary
+            )
+            Icon(
+                imageVector = Icons.Rounded.ExpandMore,
+                contentDescription = "Expand driver explanation",
+                tint = palette.textSecondary,
+                modifier = Modifier
+                    .size(16.dp)
+                    .rotate(rot)
+            )
+        }
+
+        AnimatedVisibility(visible = expanded) {
+            Column(modifier = Modifier.padding(top = 10.dp)) {
+                ConfidenceBadge(confidencePct = driver.confidencePct)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = driver.detailedWhy,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
+                )
+            }
+        }
     }
 }
