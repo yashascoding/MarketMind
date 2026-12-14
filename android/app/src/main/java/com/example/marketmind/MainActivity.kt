@@ -3,6 +3,7 @@ package com.example.marketmind
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
+import android.widget.Toast
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -140,6 +141,20 @@ class MainActivity : AppCompatActivity() {
                 val mood by telemetryViewModel.activeMood.collectAsStateWithLifecycle()
                 val currency by telemetryViewModel.currencyCode.collectAsStateWithLifecycle()
                 val reducedMotion by telemetryViewModel.reducedMotionOverride.collectAsStateWithLifecycle()
+                val authError by telemetryViewModel.authRequiredError.collectAsStateWithLifecycle()
+                val isDemoMode by telemetryViewModel.demoMode.collectAsStateWithLifecycle()
+
+                LaunchedEffect(authError, isDemoMode, currentDestinationId) {
+                    if (!authError.isNullOrBlank() && !isDemoMode && currentDestinationId != R.id.navigation_auth) {
+                        Toast.makeText(this@MainActivity, authError, Toast.LENGTH_LONG).show()
+                        telemetryViewModel.clearAuthError()
+                        val options = NavOptions.Builder()
+                            .setPopUpTo(R.id.navigation_dashboard, true)
+                            .setLaunchSingleTop(true)
+                            .build()
+                        navController.navigate(R.id.navigation_auth, null, options)
+                    }
+                }
 
                 MarketMindComposeTheme(
                     themeMode = themeMode,

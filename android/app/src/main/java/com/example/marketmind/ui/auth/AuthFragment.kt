@@ -211,9 +211,12 @@ class AuthFragment : Fragment() {
         canUseBiometrics = biometricStatus == BiometricManager.BIOMETRIC_SUCCESS
 
         viewLifecycleOwner.lifecycleScope.launch {
-            val bioLockEnabled = SettingsDataStore(requireContext()).biometricEnabled.first()
+            val ds = SettingsDataStore(requireContext())
+            val bioLockEnabled = ds.biometricEnabled.first()
             val signedInUser = getFirebaseAuth()?.currentUser
             if (signedInUser != null && !bioLockEnabled) {
+                ds.saveDemoMode(false)
+                telemetryViewModel.refreshTelemetry()
                 navigateToDashboard()
             } else if (signedInUser != null && bioLockEnabled && canUseBiometrics) {
                 triggerBiometricPrompt()
@@ -231,19 +234,13 @@ class AuthFragment : Fragment() {
                     super.onAuthenticationSucceeded(result)
                     val auth = getFirebaseAuth()
                     if (auth?.currentUser != null) {
-                        navigateToDashboard()
-                    } else {
                         viewLifecycleOwner.lifecycleScope.launch {
-                            val ds = SettingsDataStore(requireContext())
-                            ds.saveDemoMode(true)
-                            ds.saveBiometricEnabled(true)
-                            Toast.makeText(
-                                requireContext(),
-                                "Biometric vault unlocked in Demo mode.",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            SettingsDataStore(requireContext()).saveDemoMode(false)
+                            telemetryViewModel.refreshTelemetry()
                             navigateToDashboard()
                         }
+                    } else {
+                        bannerMessage = "Sign in with email or Google first to link biometric unlock, or tap Explore Demo Dashboard."
                     }
                 }
 
@@ -438,7 +435,12 @@ class AuthFragment : Fragment() {
         confirmPasswordState = ""
         isSubmitting = false
         isGoogleSubmitting = false
-        navigateToDashboard()
+        viewLifecycleOwner.lifecycleScope.launch {
+            SettingsDataStore(requireContext()).saveDemoMode(false)
+            telemetryViewModel.clearAuthError()
+            telemetryViewModel.refreshTelemetry()
+            navigateToDashboard()
+        }
     }
 
     private fun navigateToDashboard() {
@@ -485,6 +487,8 @@ class AuthFragment : Fragment() {
     private fun openDemoDashboard() {
         viewLifecycleOwner.lifecycleScope.launch {
             SettingsDataStore(requireContext()).saveDemoMode(true)
+            telemetryViewModel.clearAuthError()
+            telemetryViewModel.refreshTelemetry()
             Toast.makeText(requireContext(), R.string.auth_demo_toast, Toast.LENGTH_SHORT).show()
             navigateToDashboard()
         }

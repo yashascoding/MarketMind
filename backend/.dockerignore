@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+.env.*
+*firebase-adminsdk*.json
+*service-account*.json
+reports/prospective_ledger.jsonl
+reports/prospective_evaluation.json

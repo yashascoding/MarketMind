@@ -660,6 +660,12 @@ fun AssetDetailModalSheet(
             }
 
             GlassCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp)) {
+                Text(
+                    text = "Illustrative trend shape from latest quote (for context only; not multi-day exchange bars)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textMuted
+                )
+                Spacer(modifier = Modifier.height(6.dp))
                 InteractiveSparklineCanvas(
                     values = baseSeries,
                     lineColor = accent,

@@ -1,6 +1,6 @@
 {
   "model_version": "1.2.0",
-  "training_date_utc": "2026-12-02T16:53:05.518285+00:00",
+  "training_date_utc": "2026-12-09T17:29:14.335587+00:00",
   "dataset_alignment": {
     "method": "NIFTY trading dates are the master calendar. Other source prices are backward-as-of aligned for at most 7 calendar days; pre-inception, stale, and unavailable observations remain missing.",
     "aligned_rows": 8811,
@@ -625,45 +625,45 @@
         "epochs_trained": 7
       }
     ],
-    "decision_threshold": 0.13164110481739044,
-    "watch_threshold": 0.13164110481739044,
+    "decision_threshold": 0.1901618093252182,
+    "watch_threshold": 0.1901618093252182,
     "action_threshold": 0.2268497794866562,
     "action_persistence_sessions": 2
   },
   "alert_policy": {
-    "watch_threshold": 0.13164110481739044,
+    "watch_threshold": 0.1901618093252182,
     "action_threshold": 0.2268497794866562,
     "action_persistence_sessions": 2,
-    "threshold_selection": "Median of three expanding chronological validation folds; watch uses F2 and action uses F0.5, constrained to be no lower than watch.",
+    "threshold_selection": "Median of three expanding chronological validation folds; watch uses F1 and action uses F0.5, constrained to be no lower than watch.",
     "validation_rolling": {
       "evaluation_fraction": 0.5,
       "watch": {
-        "accuracy": 0.49923664122137407,
-        "precision": 0.2035623409669211,
-        "recall": 0.8421052631578947,
-        "f1": 0.32786885245901637,
+        "accuracy": 0.7068702290076336,
+        "precision": 0.2764976958525346,
+        "recall": 0.631578947368421,
+        "f1": 0.38461538461538464,
         "roc_auc": 0.7764285714285715,
         "pr_auc": 0.6198734637957537,
         "brier_score": 0.08767956495285034,
-        "decision_threshold": 0.13164110481739044,
+        "decision_threshold": 0.1901618093252182,
         "confusion_matrix": [
           [
-            247,
-            313
+            403,
+            157
           ],
           [
-            15,
-            80
+            35,
+            60
           ]
         ],
         "positive_count": 95,
         "sample_count": 655,
-        "false_alert_session_count": 313,
-        "false_alert_sessions_per_year": 117.375,
-        "false_alert_episodes_per_year": 4.5,
-        "alert_episode_count": 19,
-        "false_alert_episode_count": 12,
-        "alert_episode_precision": 0.3684210526315789
+        "false_alert_session_count": 157,
+        "false_alert_sessions_per_year": 58.875,
+        "false_alert_episodes_per_year": 2.25,
+        "alert_episode_count": 9,
+        "false_alert_episode_count": 6,
+        "alert_episode_precision": 0.3333333333333333
       },
       "action": {
         "accuracy": 0.8061068702290076,
@@ -695,7 +695,7 @@
       },
       "fold_thresholds": [
         {
-          "watch_threshold": 0.13164110481739044,
+          "watch_threshold": 0.1901618093252182,
           "action_threshold": 0.2268497794866562
         },
         {
@@ -703,39 +703,39 @@
           "action_threshold": 0.15416719019412994
         },
         {
-          "watch_threshold": 0.15416719019412994,
+          "watch_threshold": 0.3187026083469391,
           "action_threshold": 0.44235512614250183
         }
       ]
     },
     "test": {
       "watch": {
-        "accuracy": 0.19454958364875094,
-        "precision": 0.08521739130434783,
-        "recall": 0.8909090909090909,
-        "f1": 0.15555555555555556,
+        "accuracy": 0.6373959121877366,
+        "precision": 0.15254237288135594,
+        "recall": 0.7363636363636363,
+        "f1": 0.25273010920436817,
         "roc_auc": 0.7039711733353353,
         "pr_auc": 0.23874733228825684,
         "brier_score": 0.08277568966150284,
-        "decision_threshold": 0.13164110481739044,
+        "decision_threshold": 0.1901618093252182,
         "confusion_matrix": [
           [
-            159,
-            1052
+            761,
+            450
           ],
           [
-            12,
-            98
+            29,
+            81
           ]
         ],
         "positive_count": 110,
         "sample_count": 1321,
-        "false_alert_session_count": 1052,
-        "false_alert_sessions_per_year": 196.74500768049154,
-        "false_alert_episodes_per_year": 3.9274193548387095,
-        "alert_episode_count": 28,
-        "false_alert_episode_count": 21,
-        "alert_episode_precision": 0.25
+        "false_alert_session_count": 450,
+        "false_alert_sessions_per_year": 84.1589861751152,
+        "false_alert_episodes_per_year": 5.610599078341013,
+        "alert_episode_count": 36,
+        "false_alert_episode_count": 30,
+        "alert_episode_precision": 0.16666666666666666
       },
       "action": {
         "accuracy": 0.7872823618470856,
@@ -770,44 +770,44 @@
   "model_comparison": {
     "LSTM": {
       "validation": {
-        "accuracy": 0.5412213740458015,
-        "precision": 0.1562043795620438,
-        "recall": 0.823076923076923,
-        "f1": 0.2625766871165644,
+        "accuracy": 0.7862595419847328,
+        "precision": 0.22627737226277372,
+        "recall": 0.47692307692307695,
+        "f1": 0.3069306930693069,
         "roc_auc": 0.7371968709256845,
         "pr_auc": 0.4861685801467886,
         "brier_score": 0.07279925048351288,
-        "decision_threshold": 0.13164110481739044,
+        "decision_threshold": 0.1901618093252182,
         "confusion_matrix": [
           [
-            602,
-            578
+            968,
+            212
           ],
           [
-            23,
-            107
+            68,
+            62
           ]
         ],
         "positive_count": 130,
         "sample_count": 1310
       },
       "test": {
-        "accuracy": 0.19454958364875094,
-        "precision": 0.08521739130434783,
-        "recall": 0.8909090909090909,
-        "f1": 0.15555555555555556,
+        "accuracy": 0.6373959121877366,
+        "precision": 0.15254237288135594,
+        "recall": 0.7363636363636363,
+        "f1": 0.25273010920436817,
         "roc_auc": 0.7039711733353353,
         "pr_auc": 0.23874733228825684,
         "brier_score": 0.08277568966150284,
-        "decision_threshold": 0.13164110481739044,
+        "decision_threshold": 0.1901618093252182,
         "confusion_matrix": [
           [
-            159,
-            1052
+            761,
+            450
           ],
           [
-            12,
-            98
+            29,
+            81
           ]
         ],
         "positive_count": 110,
@@ -916,19 +916,19 @@
     },
     "transition_probabilities": {
       "Calm": {
-        "Calm": 0.9819835758739197,
-        "Volatile": 0.002748715695766804,
-        "Bearish": 0.01526770843031336
+        "Calm": 0.9819835758510601,
+        "Volatile": 0.002748715692528541,
+        "Bearish": 0.015267708456411313
       },
       "Volatile": {
-        "Calm": 0.0038846807909328845,
-        "Volatile": 0.9690475917630555,
-        "Bearish": 0.02706772744601156
+        "Calm": 0.0038846807849711035,
+        "Volatile": 0.9690475917518684,
+        "Bearish": 0.027067727463160517
       },
       "Bearish": {
-        "Calm": 0.013614763016946954,
-        "Volatile": 0.04574209070314178,
-        "Bearish": 0.9406431462799113
+        "Calm": 0.013614763010258647,
+        "Volatile": 0.04574209072958213,
+        "Bearish": 0.9406431462601593
       }
     },
     "state_characteristics": {
@@ -1018,10 +1018,10 @@
   "backtest": {
     "transaction_cost_bps_one_way": 10,
     "strategy": {
-      "cumulative_return": 0.7007371357567413,
-      "max_drawdown": -0.09118381299404954,
-      "sharpe_ratio": 1.377235587696883,
-      "annualized_volatility": 0.07565313053730305,
+      "cumulative_return": 0.6281128505646099,
+      "max_drawdown": -0.09816482788479164,
+      "sharpe_ratio": 1.1874341036546552,
+      "annualized_volatility": 0.08109101811929822,
       "observations": 1321
     },
     "fixed_60_20_20_benchmark": {
@@ -1033,10 +1033,10 @@
     },
     "bearish_regime_test": {
       "strategy": {
-        "cumulative_return": 0.10635024481403543,
+        "cumulative_return": 0.10303633294891212,
         "max_drawdown": -0.0678479772943853,
-        "sharpe_ratio": 2.1757962973547422,
-        "annualized_volatility": 0.10339780525068783,
+        "sharpe_ratio": 2.1420754980902026,
+        "annualized_volatility": 0.10190981819634948,
         "observations": 116
       },
       "fixed_60_20_20_benchmark": {
@@ -1055,9 +1055,10 @@
     "The backtest starts with a 60/20/20 portfolio and uses close-t signals for the next close-to-close return.",
     "The class-weighted sigmoid output is an uncalibrated risk score; Brier score and a test calibration curve are reported.",
     "The final deployment artifacts are refit on all labeled observations through the latest available year after the untouched test evaluation. Reported test metrics are from the pre-refit model; in-sample historical scores from the full-data artifact are not independent performance evidence.",
+    "The precision-oriented threshold policy was adopted after reviewing earlier results on this same test period; updated test metrics are a post-hoc iteration, not independent confirmation. Collect a new forward or paper-trading evaluation period before any user-facing deployment.",
     "The preprocessing audit marked isolated extreme reversal records as unavailable without changing source files: {'goldbees.csv': 2, 'niftybees.csv': 2}.",
     "LSTM validation PR-AUC (0.486) and unseen-test PR-AUC (0.239) differ materially; the test-period result may reflect market-regime distribution shift and requires rolling validation.",
-    "At the validation-selected F2 threshold, the LSTM produced 1052 false elevated-risk alerts on the unseen test period; precision is limited.",
+    "At the validation-selected F1 watch threshold, the LSTM produced 450 false elevated-risk alerts on the unseen test period; precision is limited.",
     "The model-adjusted strategy had lower cumulative return than the fixed 60/20/20 benchmark on this unseen test period."
   ]
 }

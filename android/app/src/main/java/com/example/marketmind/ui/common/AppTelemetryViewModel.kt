@@ -3,10 +3,11 @@ package com.example.marketmind.ui.common
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.marketmind.data.api.FirebaseAuthTokenProvider
+import com.example.marketmind.data.cache.LocalCacheManager
 import com.example.marketmind.data.cache.SettingsDataStore
 import com.example.marketmind.data.repository.MarketRepository
 import com.example.marketmind.data.repository.MarketRepositoryImpl
-import com.example.marketmind.data.repository.MockDataProvider
 import com.example.marketmind.domain.engine.QuantSimulator
 import com.example.marketmind.domain.model.MarketAlert
 import com.example.marketmind.domain.model.MarketAsset
@@ -18,17 +19,20 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
  * Activity-scoped reactive telemetry store synchronizing the shared ambient mesh mood,
- * live ticker strip, unread AI alerts, theme, currency, and reduced-motion settings.
+ * live ticker strip, unread AI alerts, theme, currency, auth state, and reduced-motion settings.
  */
 class AppTelemetryViewModel(application: Application) : AndroidViewModel(application) {
 
     private val settingsDataStore = SettingsDataStore(application)
+    private val cacheManager = LocalCacheManager(application)
+    private val authTokenProvider = FirebaseAuthTokenProvider(application)
     private val repository: MarketRepository = MarketRepositoryImpl(application)
     private val networkMonitor = NetworkMonitor(application)
 
@@ -56,8 +60,11 @@ class AppTelemetryViewModel(application: Application) : AndroidViewModel(applica
     private val _liveRegime = MutableStateFlow<RegimeData?>(null)
     val liveRegime: StateFlow<RegimeData?> = _liveRegime.asStateFlow()
 
-    private val _tickerAssets = MutableStateFlow<List<MarketAsset>>(MockDataProvider.getMockMarketOverview())
+    private val _tickerAssets = MutableStateFlow<List<MarketAsset>>(emptyList())
     val tickerAssets: StateFlow<List<MarketAsset>> = _tickerAssets.asStateFlow()
+
+    private val _authRequiredError = MutableStateFlow<String?>(null)
+    val authRequiredError: StateFlow<String?> = _authRequiredError.asStateFlow()
 
     private val _previewMoodOverride = MutableStateFlow<MarketMood?>(null)
     val previewMoodOverride: StateFlow<MarketMood?> = _previewMoodOverride.asStateFlow()
@@ -92,21 +99,47 @@ class AppTelemetryViewModel(application: Application) : AndroidViewModel(applica
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 2)
 
     init {
-        refreshTelemetry()
+        viewModelScope.launch {
+            if (settingsDataStore.demoMode.first() || authTokenProvider.isSignedIn()) {
+                refreshTelemetry()
+            }
+        }
     }
 
     fun refreshTelemetry() {
         viewModelScope.launch {
+            val isDemo = settingsDataStore.demoMode.first()
+            if (!isDemo && !authTokenProvider.isSignedIn()) {
+                return@launch
+            }
+            _authRequiredError.value = null
             launch {
                 repository.getRiskData().collect { state ->
-                    if (state is UiState.Success) _liveRisk.value = state.data
-                    else if (state is UiState.Error && state.cachedData is RiskData) _liveRisk.value = state.cachedData
+                    when {
+                        state is UiState.Success -> {
+                            _liveRisk.value = state.data
+                            _authRequiredError.value = null
+                        }
+                        state is UiState.Error && (state.type == ErrorType.UNAUTHORIZED || state.type == ErrorType.FORBIDDEN) -> {
+                            _authRequiredError.value = state.message
+                        }
+                        state is UiState.Error && state.cachedData is RiskData -> {
+                            _liveRisk.value = state.cachedData
+                        }
+                    }
                 }
             }
             launch {
                 repository.getRegimeData().collect { state ->
-                    if (state is UiState.Success) _liveRegime.value = state.data
-                    else if (state is UiState.Error && state.cachedData is RegimeData) _liveRegime.value = state.cachedData
+                    when {
+                        state is UiState.Success -> _liveRegime.value = state.data
+                        state is UiState.Error && (state.type == ErrorType.UNAUTHORIZED || state.type == ErrorType.FORBIDDEN) -> {
+                            _authRequiredError.value = state.message
+                        }
+                        state is UiState.Error && state.cachedData is RegimeData -> {
+                            _liveRegime.value = state.cachedData
+                        }
+                    }
                 }
             }
             launch {
@@ -123,6 +156,24 @@ class AppTelemetryViewModel(application: Application) : AndroidViewModel(applica
         if (risk != null) _liveRisk.value = risk
         if (regime != null) _liveRegime.value = regime
         if (!assets.isNullOrEmpty()) _tickerAssets.value = assets
+    }
+
+    fun notifyAuthError(message: String) {
+        _authRequiredError.value = message
+    }
+
+    fun clearAuthError() {
+        _authRequiredError.value = null
+    }
+
+    suspend fun clearSessionState() {
+        _liveRisk.value = null
+        _liveRegime.value = null
+        _tickerAssets.value = emptyList()
+        _authRequiredError.value = null
+        _previewMoodOverride.value = null
+        settingsDataStore.saveDemoMode(false)
+        cacheManager.clearAll()
     }
 
     fun setPreviewMood(mood: MarketMood?) {

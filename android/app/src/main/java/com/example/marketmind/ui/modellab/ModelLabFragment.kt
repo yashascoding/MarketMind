@@ -39,12 +39,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.example.marketmind.ui.common.ErrorType
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,7 +63,6 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.marketmind.R
-import com.example.marketmind.data.repository.MockDataProvider
 import com.example.marketmind.domain.model.ModelPerformanceData
 import com.example.marketmind.ui.charts.AnimatedPipelineDiagram
 import com.example.marketmind.ui.charts.CalibrationPreviewChart
@@ -69,7 +70,6 @@ import com.example.marketmind.ui.charts.MiniPolicyDonut
 import com.example.marketmind.ui.charts.MorphingModelBars
 import com.example.marketmind.ui.common.AppTelemetryViewModel
 import com.example.marketmind.ui.common.UiState
-import com.example.marketmind.ui.components.ConfidenceBadge
 import com.example.marketmind.ui.components.DisclaimerFooter
 import com.example.marketmind.ui.components.GlassCard
 import com.example.marketmind.ui.components.HapticPrimaryButton
@@ -105,6 +105,16 @@ class ModelLabFragment : Fragment() {
 
                 val modelState by viewModel.modelState.collectAsStateWithLifecycle()
                 val selectedMetric by viewModel.selectedMetric.collectAsStateWithLifecycle()
+                val isDemoMode by telemetryViewModel.demoMode.collectAsStateWithLifecycle()
+
+                LaunchedEffect(modelState, isDemoMode) {
+                    val authErr = modelState as? UiState.Error
+                    if (authErr != null && !isDemoMode &&
+                        (authErr.type == ErrorType.UNAUTHORIZED || authErr.type == ErrorType.FORBIDDEN)
+                    ) {
+                        telemetryViewModel.notifyAuthError(authErr.message)
+                    }
+                }
 
                 MarketMindComposeTheme(
                     themeMode = themeMode,
@@ -176,8 +186,24 @@ private fun ModelLabScreen(
                     }
                 }
             }
+            data == null -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(20.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    GlassCard {
+                        Text("No Model Evaluation Loaded", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("Sign in to fetch evaluation metrics or switch to Demo Mode in Settings.", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+                        Spacer(modifier = Modifier.height(14.dp))
+                        HapticPrimaryButton(text = "Refresh", onClick = onRefresh, icon = Icons.Rounded.Refresh, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
             else -> {
-                val perf = data ?: MockDataProvider.getMockModelPerformance()
+                val perf = data
 
                 Column(
                     modifier = Modifier
@@ -216,15 +242,17 @@ private fun ModelLabScreen(
                             Spacer(modifier = Modifier.height(14.dp))
                             AnimatedPipelineDiagram(
                                 selectedStage = selectedPipelineStage,
-                                onSelectStage = { selectedPipelineStage = it }
+                                onSelectStage = { selectedPipelineStage = it },
+                                sequenceLength = perf.sequenceLength,
+                                featureCount = perf.featureCount.coerceAtLeast(128)
                             )
                             Spacer(modifier = Modifier.height(10.dp))
 
                             val stageDetail = when (selectedPipelineStage) {
-                                1 -> "Engineered ${perf.featureCount.coerceAtLeast(128)} rolling features (7/30d volatility, 50/200d MA ratios, drawdowns). All foreign series are lagged by 1 NIFTY session to guarantee zero look-ahead leakage."
-                                2 -> "${perf.architecture} over ${perf.sequenceLength}-session windows, paired with a causal 3-state forward Gaussian HMM filter. F2 validation threshold: ${String.format(Locale.US, "%.1f%%", perf.decisionThresholdPct)}."
-                                3 -> "Translates LSTM stress + HMM regime into bounded Normal (60/20/20), Cautious (40/25/35), or Defensive (25/25/50) weights with 2-day action persistence."
-                                else -> "Aligns 15 market datasets (NIFTY, S&P 500, VIX, India VIX, Gold, TLT, US 10Y, Brent, DXY, USD/INR, G-Sec) on the NIFTY master calendar (${perf.trainRange})."
+                                1 -> "Engineered ${perf.featureCount.coerceAtLeast(128)} rolling features (7/30d volatility, 50/200d MA ratios, drawdowns). Foreign closes, USD/INR, and gilt-fund NAV are lagged by 1 NIFTY session."
+                                2 -> "${perf.architecture} over ${perf.sequenceLength}-session windows, paired with a causal 3-state forward Gaussian HMM filter. Watch (F1): ${String.format(Locale.US, "%.1f%%", perf.decisionThresholdPct)}; Action (F0.5, ${perf.actionPersistenceSessions}d): ${String.format(Locale.US, "%.1f%%", perf.actionThresholdPct)}."
+                                3 -> "Translates LSTM stress + HMM regime into bounded Normal (60/20/20), Cautious (40/25/35), or Defensive (25/25/50) weights with ${perf.actionPersistenceSessions}-session action persistence."
+                                else -> "Aligns 15 market datasets on the NIFTY master calendar (${perf.trainRange} train; ${perf.testRange} post-hoc test window)."
                             }
                             PlainEnglishCallout(summary = stageDetail)
                         }
@@ -240,12 +268,12 @@ private fun ModelLabScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Out-of-Sample Evaluation",
+                                        text = if (perf.isIndependentOutOfSample) "Out-of-Sample Evaluation" else "Historical Evaluation (Post-Hoc Policy)",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = palette.textPrimary
                                     )
                                     Text(
-                                        text = "Unseen Test: ${perf.testRange}",
+                                        text = "Test window: ${perf.testRange} • Prospective: ${perf.prospectiveStatus ?: "not_yet_collected"} (${perf.prospectiveMaturedCount} matured)",
                                         style = tabularStyle(MaterialTheme.typography.labelSmall),
                                         color = palette.textSecondary
                                     )
@@ -344,10 +372,19 @@ private fun ModelLabScreen(
                                 }
                                 PlainEnglishCallout(summary = metricBeginnerNote)
                             } else {
-                                CalibrationPreviewChart()
+                                CalibrationPreviewChart(
+                                    bins = perf.calibrationBins,
+                                    brierScore = perf.calibrationBrierScore
+                                )
                                 Spacer(modifier = Modifier.height(12.dp))
                                 PlainEnglishCallout(
-                                    summary = "Class-weighted training pushes LSTM risk scores higher than raw crisis base rates so alerts fire proactively before deep drawdowns."
+                                    summary = "Class-weighted training pushes LSTM risk scores above base rates; scores are uncalibrated rankings, not calibrated crisis probabilities."
+                                )
+                            }
+                            if (!perf.evaluationCaveat.isNullOrBlank() || !perf.prospectiveNote.isNullOrBlank()) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                PlainEnglishCallout(
+                                    summary = listOfNotNull(perf.evaluationCaveat, perf.prospectiveNote).joinToString(" ")
                                 )
                             }
                         }
@@ -363,11 +400,11 @@ private fun ModelLabScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Unseen Backtest vs. 60/20/20",
+                                        text = "Historical Backtest vs. 60/20/20",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = palette.textPrimary
                                     )
-                                    ConfidenceBadge(confidencePct = 92)
+                                    RiskStatusPill(label = "Post-Hoc", tone = SemanticTone.WATCH)
                                 }
                                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -394,13 +431,14 @@ private fun ModelLabScreen(
 
                     // 4. Interactive Policy Stress Sandbox with Live Mini Policy Donut
                     StaggeredEntrance(index = 3) {
-                        val thresholdPct = perf.decisionThresholdPct.toFloat()
+                        val watchThresholdPct = perf.decisionThresholdPct.toFloat()
+                        val actionThresholdPct = perf.actionThresholdPct.toFloat()
                         val (policyName, weightsTriple, accentCol, reason) = when {
-                            sandboxRiskPct >= thresholdPct -> QuadPolicy(
+                            sandboxRiskPct >= actionThresholdPct -> QuadPolicy(
                                 "Defensive",
                                 Triple(25f, 25f, 50f),
                                 palette.riskDanger,
-                                String.format(Locale.US, "Risk (%.0f%%) crosses validation threshold (%.1f%%), engaging full 25/25/50 Defensive bond & gold protection.", sandboxRiskPct, thresholdPct)
+                                String.format(Locale.US, "Sustained Action risk (>=%.1f%% for %d sessions) triggers 25/25/50 Defensive bond & gold allocation.", actionThresholdPct, perf.actionPersistenceSessions)
                             )
                             sandboxRegime == "Bearish" -> QuadPolicy(
                                 "Defensive",
@@ -408,17 +446,17 @@ private fun ModelLabScreen(
                                 palette.riskDanger,
                                 "Bearish HMM state shifts allocation defensively to 25% Equity / 25% Gold / 50% Sovereign Bonds."
                             )
-                            sandboxRegime == "Volatile" || sandboxRiskPct >= thresholdPct * 0.7f -> QuadPolicy(
+                            sandboxRegime == "Volatile" || sandboxRiskPct >= watchThresholdPct -> QuadPolicy(
                                 "Cautious",
                                 Triple(40f, 25f, 35f),
                                 palette.riskWatch,
-                                "Volatile HMM regime or approaching threshold engages balanced Cautious 40/25/35 weights."
+                                String.format(Locale.US, "Volatile regime or Watch score (>=%.1f%%) activates balanced Cautious 40/25/35 weights.", watchThresholdPct)
                             )
                             else -> QuadPolicy(
                                 "Normal",
                                 Triple(60f, 20f, 20f),
                                 palette.riskCalm,
-                                "Calm market with risk comfortably below threshold permits standard 60/20/20 participation."
+                                "Calm regime with risk below Watch threshold permits standard 60/20/20 weights."
                             )
                         }
 

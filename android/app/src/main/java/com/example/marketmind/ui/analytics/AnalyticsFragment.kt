@@ -35,10 +35,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.example.marketmind.ui.common.ErrorType
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,11 +66,12 @@ import com.example.marketmind.ui.charts.MacroRadarChart
 import com.example.marketmind.ui.common.AppTelemetryViewModel
 import com.example.marketmind.ui.common.UiState
 import com.example.marketmind.ui.components.AnimatedFloatText
-import com.example.marketmind.ui.components.ConfidenceBadge
 import com.example.marketmind.ui.components.DisclaimerFooter
 import com.example.marketmind.ui.components.GlassCard
 import com.example.marketmind.ui.components.HapticPrimaryButton
 import com.example.marketmind.ui.components.PlainEnglishCallout
+import com.example.marketmind.ui.components.RiskStatusPill
+import com.example.marketmind.ui.components.SemanticTone
 import com.example.marketmind.ui.components.ShimmerDashboardSkeleton
 import com.example.marketmind.ui.components.StaggeredEntrance
 import com.example.marketmind.ui.components.WhyExpandableDrawer
@@ -99,6 +102,16 @@ class AnalyticsFragment : Fragment() {
                 val analyticsState by viewModel.analyticsState.collectAsStateWithLifecycle()
                 val selectedPeriod by viewModel.selectedPeriod.collectAsStateWithLifecycle()
                 val selectedBenchmark by viewModel.selectedBenchmark.collectAsStateWithLifecycle()
+                val isDemoMode by telemetryViewModel.demoMode.collectAsStateWithLifecycle()
+
+                LaunchedEffect(analyticsState, isDemoMode) {
+                    val authErr = analyticsState as? UiState.Error
+                    if (authErr != null && !isDemoMode &&
+                        (authErr.type == ErrorType.UNAUTHORIZED || authErr.type == ErrorType.FORBIDDEN)
+                    ) {
+                        telemetryViewModel.notifyAuthError(authErr.message)
+                    }
+                }
 
                 MarketMindComposeTheme(
                     themeMode = themeMode,
@@ -112,7 +125,6 @@ class AnalyticsFragment : Fragment() {
                         selectedBenchmark = selectedBenchmark,
                         activeMood = mood,
                         onSelectPeriod = { viewModel.selectPeriod(it) },
-                        onSelectBenchmark = { viewModel.selectBenchmark(it) },
                         onRefresh = { viewModel.refreshData() }
                     )
                 }
@@ -129,7 +141,6 @@ private fun AnalyticsScreen(
     selectedBenchmark: String,
     activeMood: MarketMood,
     onSelectPeriod: (String) -> Unit,
-    onSelectBenchmark: (String) -> Unit,
     onRefresh: () -> Unit
 ) {
     val palette = MarketMindTheme.palette
@@ -293,36 +304,11 @@ private fun AnalyticsScreen(
                             }
 
                             Spacer(modifier = Modifier.height(10.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf("NIFTY 50", "Gold ETF", "Sovereign Bond").forEach { bench ->
-                                    val selected = selectedBenchmark == bench
-                                    Surface(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .clickable {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                onSelectBenchmark(bench)
-                                            },
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = if (selected) palette.accentSecondary.copy(alpha = 0.18f) else palette.surfaceChip,
-                                        border = BorderStroke(1.dp, if (selected) palette.accentSecondary else palette.borderSubtle)
-                                    ) {
-                                        Text(
-                                            text = bench,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                            ),
-                                            color = if (selected) palette.accentSecondary else palette.textSecondary,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                        )
-                                    }
-                                }
-                            }
+                            Text(
+                                text = "Benchmark: $selectedBenchmark (post-hoc historical backtest; 10 bps turnover)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.textMuted
+                            )
 
                             Spacer(modifier = Modifier.height(10.dp))
                             InteractivePerformanceChart(
@@ -353,7 +339,7 @@ private fun AnalyticsScreen(
                                         color = radarAccent
                                     )
                                 }
-                                ConfidenceBadge(confidencePct = 86)
+                                RiskStatusPill(label = "Illustrative", tone = SemanticTone.INFO)
                             }
                             Spacer(modifier = Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -411,7 +397,7 @@ private fun AnalyticsScreen(
                                         color = palette.textSecondary
                                     )
                                 }
-                                ConfidenceBadge(confidencePct = 90)
+                                RiskStatusPill(label = "Historical Matrix", tone = SemanticTone.INFO)
                             }
                             Spacer(modifier = Modifier.height(12.dp))
                             CorrelationHeatmap()

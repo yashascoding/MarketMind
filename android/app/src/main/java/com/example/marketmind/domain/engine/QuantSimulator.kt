@@ -327,47 +327,47 @@ object QuantSimulator {
         return listOf(
             RiskDriverMetric(
                 id = "india_vix",
-                title = "India VIX",
+                title = "India VIX (Illustrative Regime Benchmark)",
                 formattedValue = String.format(Locale.US, "%.1f", inVix),
                 normalizedStress = vixStress,
                 statusLabel = statusFor(vixStress),
-                oneLineTakeaway = if (vixStress > 0.6f) "Options implied swings pricing sharp near-term hedging demand."
-                else if (vixStress > 0.35f) "Volatility above calm baseline; protective call-put spreads active."
-                else "Implied NIFTY volatility anchored in calm territory.",
-                detailedWhy = "India VIX measures 30-day expected NIFTY 50 volatility from index options. Readings above 20 historically align with MarketMind's Volatile HMM regime, while 30+ signals Bearish crisis clustering.",
+                oneLineTakeaway = if (vixStress > 0.6f) "Illustrative high-stress regime options volatility benchmark."
+                else if (vixStress > 0.35f) "Illustrative moderate-volatility regime benchmark."
+                else "Illustrative calm-regime volatility benchmark.",
+                detailedWhy = "Illustrative regime benchmark for India VIX (not a live tick quote). Readings above 20 historically align with MarketMind's Volatile HMM regime, while 30+ aligns with Bearish stress.",
                 confidencePct = confBase
             ),
             RiskDriverMetric(
                 id = "us_vix",
-                title = "US VIX (1D Lag)",
+                title = "US VIX (1D Lag Benchmark)",
                 formattedValue = String.format(Locale.US, "%.1f", usVix),
                 normalizedStress = usVixStress,
                 statusLabel = statusFor(usVixStress),
-                oneLineTakeaway = if (usVixStress > 0.6f) "Global equity fear index signaling cross-market risk-off contagion."
-                else "Global S&P volatility stays orderly with 1-session causal alignment.",
-                detailedWhy = "US VIX captures S&P 500 turbulence and is lagged by one NIFTY session in MarketMind's pipeline so Indian close predictions never use future US closes.",
+                oneLineTakeaway = if (usVixStress > 0.6f) "Illustrative cross-market risk-off stress benchmark."
+                else "Illustrative orderly global volatility benchmark (1-session lag).",
+                detailedWhy = "Illustrative regime benchmark for US VIX. In the backend pipeline, US VIX is lagged by one NIFTY session so Indian close predictions never use future US closes.",
                 confidencePct = (confBase - 2).coerceIn(55, 96)
             ),
             RiskDriverMetric(
                 id = "us_10y",
-                title = "US 10Y Yield",
+                title = "US 10Y Yield (Regime Context)",
                 formattedValue = String.format(Locale.US, "%.2f%%", us10y),
                 normalizedStress = yieldStress,
                 statusLabel = statusFor(yieldStress),
-                oneLineTakeaway = if (yieldStress > 0.6f) "Rising global yields pressuring equity valuation multiples."
-                else "Sovereign discount rates remain supportive of balanced duration.",
-                detailedWhy = "Sharp jumps in the US 10-Year Treasury yield tighten global liquidity and elevate discount rates across emerging-market equities, driving bond-equity rotation.",
+                oneLineTakeaway = if (yieldStress > 0.6f) "Illustrative elevated sovereign yield regime benchmark."
+                else "Illustrative moderate yield regime benchmark.",
+                detailedWhy = "Illustrative regime benchmark showing how rising global Treasury yields relate to MarketMind's risk-off regime transitions.",
                 confidencePct = (confBase - 4).coerceIn(55, 96)
             ),
             RiskDriverMetric(
                 id = "fx_brent",
-                title = "USD/INR & Crude",
+                title = "USD/INR (Regime Context)",
                 formattedValue = String.format(Locale.US, "₹%.2f", fxBrent),
                 normalizedStress = fxStress,
                 statusLabel = statusFor(fxStress),
-                oneLineTakeaway = if (fxStress > 0.6f) "Currency & energy pressure raising imported inflation tail risk."
-                else "FX and Brent crude drift remains contained for domestic margins.",
-                detailedWhy = "USD/INR depreciation combined with Brent oil spikes tends to tighten Indian macro balances and amplifies downside correlation during risk-off episodes.",
+                oneLineTakeaway = if (fxStress > 0.6f) "Illustrative currency-stress regime benchmark."
+                else "Illustrative contained FX regime benchmark.",
+                detailedWhy = "Illustrative USD/INR benchmark; currency stress combined with crude shocks amplifies downside correlation during risk-off episodes.",
                 confidencePct = (confBase - 5).coerceIn(55, 96)
             ),
             RiskDriverMetric(

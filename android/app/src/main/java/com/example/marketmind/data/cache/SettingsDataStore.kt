@@ -31,6 +31,35 @@ class SettingsDataStore(private val context: Context) {
         val KEY_REDUCED_MOTION = booleanPreferencesKey("reduced_motion_override")
         val KEY_BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_enabled")
 
+        internal fun validateBackendUrl(
+            rawUrl: String,
+            isDebuggable: Boolean
+        ): Pair<Boolean, String?> {
+            val trimmed = rawUrl.trim()
+            if (trimmed.isEmpty()) {
+                return false to "Backend URL cannot be empty."
+            }
+            val parsed = try {
+                java.net.URI(trimmed)
+            } catch (_: Exception) {
+                return false to "Enter a valid http(s):// URL."
+            }
+            val scheme = parsed.scheme?.lowercase() ?: ""
+            val host = parsed.host?.lowercase() ?: ""
+            if (host.isEmpty() || (scheme != "https" && scheme != "http")) {
+                return false to "Backend URL must include http:// or https:// and a host."
+            }
+            val isLocalHost = host in setOf("10.0.2.2", "127.0.0.1", "localhost")
+            if (scheme == "http" && (!isDebuggable || !isLocalHost)) {
+                return false to if (!isDebuggable) {
+                    "Production builds require https:// backend URLs."
+                } else {
+                    "Cleartext http:// is allowed only for local emulator/USB hosts (10.0.2.2, 127.0.0.1, localhost); use https:// for remote servers."
+                }
+            }
+            return true to null
+        }
+
         internal fun resolveBaseUrl(
             savedUrl: String?,
             isDebuggable: Boolean,

@@ -83,7 +83,6 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.marketmind.data.repository.MockDataProvider
 import com.example.marketmind.domain.engine.QuantSimulator
 import com.example.marketmind.domain.engine.TradeOrderItem
 import com.example.marketmind.domain.model.MarketMood
@@ -92,6 +91,7 @@ import com.example.marketmind.domain.model.PortfolioRecommendation
 import com.example.marketmind.ui.charts.CrisisStressChart
 import com.example.marketmind.ui.charts.MorphingAllocationDonuts
 import com.example.marketmind.ui.common.AppTelemetryViewModel
+import com.example.marketmind.ui.common.ErrorType
 import com.example.marketmind.ui.common.Formatters
 import com.example.marketmind.ui.common.UiState
 import com.example.marketmind.ui.components.AnimatedFloatText
@@ -135,6 +135,16 @@ class PortfolioFragment : Fragment() {
 
                 val portfolioState by viewModel.portfolioState.collectAsStateWithLifecycle()
                 val isCustomSimulation by viewModel.isCustomSimulation.collectAsStateWithLifecycle()
+                val isDemoMode by telemetryViewModel.demoMode.collectAsStateWithLifecycle()
+
+                LaunchedEffect(portfolioState, isDemoMode) {
+                    val authErr = portfolioState as? UiState.Error
+                    if (authErr != null && !isDemoMode &&
+                        (authErr.type == ErrorType.UNAUTHORIZED || authErr.type == ErrorType.FORBIDDEN)
+                    ) {
+                        telemetryViewModel.notifyAuthError(authErr.message)
+                    }
+                }
 
                 MarketMindComposeTheme(
                     themeMode = themeMode,
@@ -145,6 +155,7 @@ class PortfolioFragment : Fragment() {
                     PortfolioScreen(
                         portfolioState = portfolioState,
                         isCustomSimulation = isCustomSimulation,
+                        isDemoMode = isDemoMode,
                         mood = mood,
                         capitalInr = capitalInr,
                         onUpdateCapital = { telemetryViewModel.savePortfolioCapitalInr(it) },
@@ -162,6 +173,7 @@ class PortfolioFragment : Fragment() {
 private fun PortfolioScreen(
     portfolioState: UiState<PortfolioRecommendation>,
     isCustomSimulation: Boolean,
+    isDemoMode: Boolean,
     mood: MarketMood,
     capitalInr: Double,
     onUpdateCapital: (Double) -> Unit,
@@ -220,7 +232,16 @@ private fun PortfolioScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(Icons.Rounded.WarningAmber, null, tint = palette.riskDanger)
-                            Text("Portfolio Telemetry Unavailable", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+                            Text(
+                                text = when (portfolioState.type) {
+                                    ErrorType.UNAUTHORIZED -> "Session Sign-In Required"
+                                    ErrorType.FORBIDDEN -> "Access Restricted"
+                                    ErrorType.NO_INTERNET -> "Offline — Live Allocation Unavailable"
+                                    else -> "Portfolio Telemetry Unavailable"
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                color = palette.textPrimary
+                            )
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(portfolioState.message, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
@@ -229,8 +250,28 @@ private fun PortfolioScreen(
                     }
                 }
             }
+            baseRecommendation == null -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(20.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    GlassCard {
+                        Text("No Portfolio Allocation Available", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("Connect to an authenticated MarketMind backend or enable Demo Mode in Settings.", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+                        Spacer(modifier = Modifier.height(14.dp))
+                        HapticPrimaryButton(text = "Refresh", onClick = onRefresh, icon = Icons.Rounded.Refresh, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
             else -> {
-                val rec = baseRecommendation ?: MockDataProvider.getMockPortfolioRecommendation()
+                val rec = baseRecommendation
+                val isStaleOrLocal = (portfolioState as? UiState.Success)?.isStale == true ||
+                    portfolioState is UiState.Error ||
+                    rec.dataFreshness?.isStale == true ||
+                    rec.dataFreshness?.mode == "local"
 
                 // Apply any locally executed trade tickets so Current Donut morphs live toward Suggested!
                 val effectiveAllocations = remember(rec.currentAllocations, appliedAssetNames) {
@@ -284,6 +325,24 @@ private fun PortfolioScreen(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    if (isDemoMode || isStaleOrLocal) {
+                        GlassCard(
+                            accentGlow = if (isDemoMode) palette.accentSecondary else palette.riskWatch,
+                            contentPadding = PaddingValues(12.dp)
+                        ) {
+                            Text(
+                                text = when {
+                                    isDemoMode -> "Sample mode: this portfolio uses example data, not live market data."
+                                    portfolioState is UiState.Error -> "Couldn't refresh the suggested mix. Showing saved results from ${rec.asOfTimestamp}. Check the connection in Settings and pull down to retry."
+                                    rec.dataFreshness?.mode == "local" -> "Saved market data from ${rec.asOfTimestamp}; live updates are off."
+                                    else -> "This suggestion may be out of date. Last saved: ${rec.asOfTimestamp}. Pull down to refresh."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.textPrimary
+                            )
+                        }
+                    }
+
                     // 1. Portfolio Risk & Summary Banner
                     StaggeredEntrance(index = 0) {
                         GlassCard(accentGlow = palette.accent, elevated = true) {
@@ -299,7 +358,7 @@ private fun PortfolioScreen(
                                         color = palette.textPrimary
                                     )
                                     Text(
-                                        text = rec.riskExposure ?: "Regime-adaptive target weights",
+                                        text = "Suggested mix based on market signals; not a return guarantee.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = palette.textSecondary
                                     )
@@ -318,7 +377,7 @@ private fun PortfolioScreen(
 
                             // Capital Selector Pills
                             Text(
-                                text = "SIMULATED CAPITAL",
+                                text = "Try an example amount",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = palette.textMuted
                             )
@@ -376,7 +435,7 @@ private fun PortfolioScreen(
                                         color = palette.textSecondary
                                     )
                                 }
-                                ConfidenceBadge(confidencePct = 87)
+                                RiskStatusPill(label = "Model suggestion", tone = SemanticTone.INFO)
                             }
 
                             Spacer(modifier = Modifier.height(14.dp))
@@ -429,7 +488,7 @@ private fun PortfolioScreen(
 
                             Spacer(modifier = Modifier.height(12.dp))
                             PlainEnglishCallout(
-                                summary = "Shifting excess equity into gold & sovereign bonds lowers expected crash depth while keeping upside participation."
+                                summary = "Compare how portfolio mixes behaved in past market stress periods. These examples are illustrative and cannot predict future losses."
                             )
 
                             Spacer(modifier = Modifier.height(10.dp))
@@ -455,7 +514,7 @@ private fun PortfolioScreen(
                                         color = palette.textPrimary
                                     )
                                     Text(
-                                        text = "Turnover ${String.format(Locale.US, "%.1f%%", tradeTicket.oneWayTurnoverPct)} • Est. 10bps fee ${Formatters.formatCapital(tradeTicket.estimatedFeeInr, currency)}",
+                                        text = "Estimated amount traded ${String.format(Locale.US, "%.1f%%", tradeTicket.oneWayTurnoverPct)} • example fee ${Formatters.formatCapital(tradeTicket.estimatedFeeInr, currency)}",
                                         style = tabularStyle(MaterialTheme.typography.labelSmall),
                                         color = palette.textSecondary
                                     )
@@ -533,7 +592,7 @@ private fun PortfolioScreen(
                                         color = palette.accent
                                     )
                                 }
-                                ConfidenceBadge(confidencePct = 84)
+                                RiskStatusPill(label = "Local Mix Tool", tone = SemanticTone.INFO)
                             }
 
                             Spacer(modifier = Modifier.height(10.dp))
@@ -709,7 +768,7 @@ private fun PortfolioScreen(
                                         color = palette.textSecondary
                                     )
                                 }
-                                ConfidenceBadge(confidencePct = 88)
+                                RiskStatusPill(label = "Scenario", tone = SemanticTone.INFO)
                             }
 
                             Spacer(modifier = Modifier.height(10.dp))

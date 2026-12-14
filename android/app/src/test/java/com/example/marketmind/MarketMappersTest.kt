@@ -15,8 +15,10 @@ class MarketMappersTest {
             riskThreshold = 42f,
             riskLevel = "Moderate",
             explanation = "Sample risk prediction",
-            timestamp = "14:30:00",
-            history = listOf(RiskHistoryItemDto(1700000000L, 40f))
+            timestamp = "2026-12-03",
+            history = listOf(RiskHistoryItemDto(1700000000L, 40f)),
+            modelVersion = "1.2.0",
+            dataFreshness = DataFreshnessDto(mode = "live", state = "ready", isStale = false, ageDays = 1)
         )
 
         val result = MarketMappers.mapRisk(dto)
@@ -27,6 +29,19 @@ class MarketMappersTest {
         assertEquals("Sample risk prediction", result.explanation)
         assertEquals(42f, result.threshold, 0.01f)
         assertEquals(1, result.history.size)
+        assertEquals("1.2.0", result.modelVersion)
+        assertFalse(result.dataFreshness!!.isStale)
+    }
+
+    @Test
+    fun testRiskMapping_nullTimestampDoesNotFabricateCurrentClockTime() {
+        val result = MarketMappers.mapRisk(
+            RiskDto(riskProbability = 22f, dataAsOf = "2026-11-27")
+        )
+        assertEquals("2026-11-27", result!!.asOfTimestamp)
+
+        val unavailable = MarketMappers.mapRisk(RiskDto(riskProbability = 22f))
+        assertEquals("Unavailable", unavailable!!.asOfTimestamp)
     }
 
     @Test
@@ -131,25 +146,49 @@ class MarketMappersTest {
     }
 
     @Test
-    fun modelPerformanceMapping_mapsComparisonsAndBacktest() {
+    fun modelPerformanceMapping_mapsComparisonsCalibrationAndProspectiveStatus() {
         val dto = ModelPerformanceDto(
             modelVersion = "1.2.0",
-            lstm = LstmInfoDto(sequenceLength = 60, decisionThreshold = 0.4348),
+            lstm = LstmInfoDto(
+                sequenceLength = 20,
+                decisionThreshold = 0.1902,
+                watchThreshold = 0.1902,
+                actionThreshold = 0.2268,
+                actionPersistenceSessions = 2
+            ),
+            calibration = CalibrationSummaryDto(
+                isCalibrated = false,
+                brierScore = 0.083,
+                bins = listOf(CalibrationBinDto(0.15f, 0.04f))
+            ),
+            evaluationProvenance = EvaluationProvenanceDto(
+                isIndependentOutOfSample = false,
+                reason = "Post-hoc threshold selection."
+            ),
+            prospectiveEvaluation = ProspectiveEvaluationDto(
+                status = "not_yet_collected",
+                maturedObservations = 0
+            ),
             modelComparison = mapOf(
-                "LSTM" to ModelEvaluationDto(ModelMetricsDto(accuracy = 0.762, rocAuc = 0.658))
+                "LSTM" to ModelEvaluationDto(ModelMetricsDto(accuracy = 0.637, rocAuc = 0.704))
             ),
             backtest = BacktestDto(
-                strategy = BacktestMetricsDto(cumulativeReturn = 0.3232, maxDrawdown = -0.0884, sharpeRatio = 1.224),
-                benchmark = BacktestMetricsDto(cumulativeReturn = 0.3389, maxDrawdown = -0.1178, sharpeRatio = 1.076)
+                strategy = BacktestMetricsDto(cumulativeReturn = 0.6281, maxDrawdown = -0.0982, sharpeRatio = 1.187),
+                benchmark = BacktestMetricsDto(cumulativeReturn = 0.7484, maxDrawdown = -0.1178, sharpeRatio = 1.169)
             )
         )
         val mapped = MarketMappers.mapModelPerformance(dto)
         assertNotNull(mapped)
         assertEquals("1.2.0", mapped!!.modelVersion)
-        assertEquals(60, mapped.sequenceLength)
-        assertEquals(43.48, mapped.decisionThresholdPct, 0.01)
+        assertEquals(20, mapped.sequenceLength)
+        assertEquals(19.02, mapped.decisionThresholdPct, 0.01)
+        assertEquals(22.68, mapped.actionThresholdPct, 0.01)
+        assertEquals(1, mapped.calibrationBins.size)
+        assertFalse(mapped.isCalibrated)
+        assertFalse(mapped.isIndependentOutOfSample)
+        assertEquals("not_yet_collected", mapped.prospectiveStatus)
         assertEquals(1, mapped.modelComparisons.size)
-        assertEquals(32.32, mapped.strategyBacktest!!.cumulativeReturnPct, 0.01)
+        assertEquals(62.81, mapped.strategyBacktest!!.cumulativeReturnPct, 0.01)
     }
 
     @Test

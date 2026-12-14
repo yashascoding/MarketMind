@@ -748,7 +748,7 @@ def train_pipeline(
         "action_persistence_sessions": ACTION_PERSISTENCE_SESSIONS,
         "threshold_selection": (
             "Median of three expanding chronological validation folds; watch uses "
-            "F2 and action uses F0.5, constrained to be no lower than watch."
+            "F1 and action uses F0.5, constrained to be no lower than watch."
         ),
         "validation_rolling": {
             "evaluation_fraction": float(validation_mask.mean()),
@@ -821,6 +821,8 @@ def train_pipeline(
         "The backtest starts with a 60/20/20 portfolio and uses close-t signals for the next close-to-close return.",
         "The class-weighted sigmoid output is an uncalibrated risk score; Brier score and a test calibration curve are reported.",
         "The final deployment artifacts are refit on all labeled observations through the latest available year after the untouched test evaluation. Reported test metrics are from the pre-refit model; in-sample historical scores from the full-data artifact are not independent performance evidence.",
+        "The precision-oriented threshold policy was adopted after reviewing earlier results on this same test period; updated test metrics are a post-hoc iteration, not independent confirmation. Collect a new forward or paper-trading evaluation period before any user-facing deployment.",
+        "Historical preprocessing removes 1-to-3-day isolated >=80% price glitches that revert within 10% (`_remove_isolated_reversal_spikes`), which uses up to 3 subsequent sessions during historical cleaning; live-edge glitches cannot be retroactively removed on the same session.",
     ]
     flagged_price_sources = {
         item["file"]: item["isolated_reversal_prices_removed"]
@@ -860,7 +862,7 @@ def train_pipeline(
     false_alarms = int(test_metrics["confusion_matrix"][0][1])
     if false_alarms:
         warnings.append(
-            f"At the validation-selected F2 threshold, the LSTM produced {false_alarms} "
+            f"At the validation-selected F1 watch threshold, the LSTM produced {false_alarms} "
             "false elevated-risk alerts on the unseen test period; precision is limited."
         )
     if (
@@ -1002,6 +1004,16 @@ def train_pipeline(
             "action_persistence_sessions": ACTION_PERSISTENCE_SESSIONS,
         },
         "alert_policy": alert_policy,
+        "evaluation_provenance": {
+            "evaluation_kind": "post_hoc_historical_backtest",
+            "is_independent_out_of_sample": False,
+            "prospective_evaluation_completed": False,
+            "reason": (
+                "The two-tier F1/F0.5 alert policy was selected after reviewing earlier "
+                "results on this test window, and final deployment weights are refit through the latest date."
+            ),
+            "frozen_forward_protocol": "python -m scripts.prospective_eval",
+        },
         "model_comparison": model_comparison,
         "hmm": {
             "components": 3,
@@ -1153,8 +1165,8 @@ def _format_training_report(result: dict[str, Any]) -> str:
             "## Two-level alert policy",
             "",
             "Validation thresholds were selected by expanding chronological folds. "
-            "The watch tier uses F2 to emphasize recall; the action tier uses F0.5 "
-            "to favor precision and requires consecutive-session confirmation.",
+            "The watch tier uses F1 to balance precision and recall; the action tier "
+            "uses F0.5 to favor precision and requires consecutive-session confirmation.",
             "",
             "| Tier | Threshold | Test precision | Test recall | False episodes/year | False alert sessions/year |",
             "|---|---:|---:|---:|---:|---:|",

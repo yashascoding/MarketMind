@@ -24,7 +24,7 @@ class AnalyticsViewModel(application: Application) : AndroidViewModel(applicatio
     private val _selectedPeriod = MutableStateFlow("1M")
     val selectedPeriod: StateFlow<String> = _selectedPeriod.asStateFlow()
 
-    private val _selectedBenchmark = MutableStateFlow("NIFTY 50")
+    private val _selectedBenchmark = MutableStateFlow("Fixed 60/20/20")
     val selectedBenchmark: StateFlow<String> = _selectedBenchmark.asStateFlow()
 
     private var refreshJob: Job? = null
@@ -56,23 +56,7 @@ class AnalyticsViewModel(application: Application) : AndroidViewModel(applicatio
             _analyticsState.value = UiState.Empty
             return
         }
-        val benchmarkAdjusted = adjustBenchmarkSeries(periodFiltered, _selectedBenchmark.value)
-        _analyticsState.value = UiState.Success(current.copy(performancePoints = benchmarkAdjusted))
-    }
-
-    private fun adjustBenchmarkSeries(
-        points: List<PerformancePoint>,
-        benchmark: String
-    ): List<PerformancePoint> {
-        val factor = when (benchmark) {
-            "Gold ETF" -> 0.82f
-            "Sovereign Bond" -> 0.56f
-            else -> return points
-        }
-        return points.mapIndexed { idx, pt ->
-            val wave = kotlin.math.sin(idx * 0.35).toFloat() * 0.6f
-            pt.copy(benchmarkReturn = pt.benchmarkReturn * factor + wave)
-        }
+        _analyticsState.value = UiState.Success(current.copy(performancePoints = periodFiltered))
     }
 
     private fun filterPointsByPeriod(points: List<PerformancePoint>, period: String): List<PerformancePoint> {
@@ -96,6 +80,7 @@ class AnalyticsViewModel(application: Application) : AndroidViewModel(applicatio
             repository.getAnalytics().collect { state ->
                 if (state is UiState.Success) {
                     rawData = state.data
+                    _selectedBenchmark.value = state.data.benchmarkName
                     applyFilters()
                 } else {
                     _analyticsState.value = state

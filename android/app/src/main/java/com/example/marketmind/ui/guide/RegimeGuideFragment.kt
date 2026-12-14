@@ -127,34 +127,34 @@ private fun RegimeGuideScreen(onBack: () -> Unit) {
         RegimeInspectorSpec(
             name = "Calm",
             tone = SemanticTone.CALM,
-            headline = "Calm Regime • 990 Training Days",
+            headline = "Calm Regime • 1,880 Training Days",
             desc = "Low annualized volatility, positive mean NIFTY drift, and contained drawdowns supporting balanced equity participation.",
-            vol = "9.8%",
-            vix = "15.4",
-            dd = "-2.2%",
-            persistencePct = 96.2f,
+            vol = "15.5%",
+            vix = "17.8",
+            dd = "-3.9%",
+            persistencePct = 98.2f,
             policy = "Normal (60% NIFTY / 20% Gold / 20% Bonds)"
         ),
         RegimeInspectorSpec(
             name = "Volatile",
             tone = SemanticTone.WATCH,
-            headline = "Volatile Regime • 1,630 Training Days",
+            headline = "Volatile Regime • 2,628 Training Days",
             desc = "Elevated uncertainty and wider daily swings. HMM transitions remain sticky day-to-day and trigger Cautious hedging.",
-            vol = "15.7%",
-            vix = "19.8",
-            dd = "-10.9%",
-            persistencePct = 95.4f,
+            vol = "17.7%",
+            vix = "22.8",
+            dd = "-26.3%",
+            persistencePct = 96.9f,
             policy = "Cautious (40% NIFTY / 25% Gold / 35% Bonds)"
         ),
         RegimeInspectorSpec(
             name = "Bearish",
             tone = SemanticTone.DANGER,
-            headline = "Bearish Crisis • 652 Training Days",
+            headline = "Bearish Crisis • 1,635 Training Days",
             desc = "High-stress crisis clustering marked by sharp drawdowns and elevated VIX. Rotates heavily into Sovereign Bonds & Gold.",
-            vol = "37.7%",
-            vix = "36.9",
-            dd = "-28.3%",
-            persistencePct = 91.8f,
+            vol = "38.1%",
+            vix = "37.7",
+            dd = "-25.0%",
+            persistencePct = 94.1f,
             policy = "Defensive (25% NIFTY / 25% Gold / 50% Bonds)"
         )
     )
@@ -198,7 +198,7 @@ private fun RegimeGuideScreen(onBack: () -> Unit) {
         StaggeredEntrance(index = 0) {
             GlassCard(accentGlow = stateColor, elevated = true) {
                 Text(
-                    text = "HMM State Inspector (2007–2021 Fit)",
+                    text = "HMM State Inspector (1990–2016 Fit Reference)",
                     style = MaterialTheme.typography.titleMedium,
                     color = palette.textPrimary
                 )
@@ -271,17 +271,17 @@ private fun RegimeGuideScreen(onBack: () -> Unit) {
                 ) {
                     Column {
                         Text(
-                            text = "Historical Crisis Replay",
+                            text = "Illustrative Crisis Replay",
                             style = MaterialTheme.typography.titleMedium,
                             color = palette.textPrimary
                         )
                         Text(
-                            text = "Normalized index path: Static 60/20/20 vs. Causal Hedge",
+                            text = "Stylized educational scenario: Static 60/20/20 vs. Policy Hedge",
                             style = MaterialTheme.typography.labelSmall,
                             color = palette.textSecondary
                         )
                     }
-                    ConfidenceBadge(confidencePct = 91)
+                    RiskStatusPill(label = "Illustrative", tone = SemanticTone.INFO)
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))

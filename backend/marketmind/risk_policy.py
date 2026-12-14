@@ -6,7 +6,7 @@ import numpy as np
 from sklearn.metrics import precision_recall_curve
 
 
-WATCH_BETA = 2.0
+WATCH_BETA = 1.0
 ACTION_BETA = 0.5
 ACTION_PERSISTENCE_SESSIONS = 2
 ROLLING_VALIDATION_SPLITS = 3

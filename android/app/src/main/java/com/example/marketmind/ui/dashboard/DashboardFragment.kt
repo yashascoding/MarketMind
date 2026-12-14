@@ -70,7 +70,6 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.marketmind.R
-import com.example.marketmind.data.repository.MockDataProvider
 import com.example.marketmind.domain.engine.QuantSimulator
 import com.example.marketmind.domain.model.MarketAsset
 import com.example.marketmind.domain.model.MarketMood
@@ -81,6 +80,7 @@ import com.example.marketmind.ui.charts.CrisisRiskGauge
 import com.example.marketmind.ui.charts.MiniSparkline
 import com.example.marketmind.ui.charts.RiskHistoryChart
 import com.example.marketmind.ui.common.AppTelemetryViewModel
+import com.example.marketmind.ui.common.ErrorType
 import com.example.marketmind.ui.common.Formatters
 import com.example.marketmind.ui.common.UiState
 import com.example.marketmind.ui.components.AssetDetailModalSheet
@@ -125,9 +125,16 @@ class DashboardFragment : Fragment() {
                 val regimeState by viewModel.regimeState.collectAsStateWithLifecycle()
                 val overviewState by viewModel.overviewState.collectAsStateWithLifecycle()
                 val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
+                val isDemoMode by telemetryViewModel.demoMode.collectAsStateWithLifecycle()
 
                 // Keep shared telemetry header & ambient background in sync with loaded screen data
-                LaunchedEffect(riskState, regimeState, overviewState) {
+                LaunchedEffect(riskState, regimeState, overviewState, isDemoMode) {
+                    val authErr = listOf(riskState, regimeState, overviewState)
+                        .filterIsInstance<UiState.Error>()
+                        .firstOrNull { it.type == ErrorType.UNAUTHORIZED || it.type == ErrorType.FORBIDDEN }
+                    if (authErr != null && !isDemoMode) {
+                        telemetryViewModel.notifyAuthError(authErr.message)
+                    }
                     val r = (riskState as? UiState.Success)?.data ?: (riskState as? UiState.Error)?.cachedData as? RiskData
                     val reg = (regimeState as? UiState.Success)?.data ?: (regimeState as? UiState.Error)?.cachedData as? RegimeData
                     val assets = (overviewState as? UiState.Success)?.data
@@ -147,6 +154,7 @@ class DashboardFragment : Fragment() {
                         overviewState = overviewState,
                         selectedCategory = selectedCategory,
                         activeMood = mood,
+                        isDemoMode = isDemoMode,
                         previewOverride = previewOverride,
                         onSelectPreviewMood = { telemetryViewModel.setPreviewMood(it) },
                         onSelectCategory = { viewModel.selectCategory(it) },
@@ -175,6 +183,7 @@ private fun DashboardScreen(
     overviewState: UiState<List<MarketAsset>>,
     selectedCategory: String,
     activeMood: MarketMood,
+    isDemoMode: Boolean,
     previewOverride: MarketMood?,
     onSelectPreviewMood: (MarketMood?) -> Unit,
     onSelectCategory: (String) -> Unit,
@@ -271,7 +280,12 @@ private fun DashboardScreen(
                         ) {
                             Icon(Icons.Rounded.WarningAmber, null, tint = palette.riskDanger)
                             Text(
-                                text = "Telemetry Unavailable",
+                                text = when (riskState.type) {
+                                    ErrorType.UNAUTHORIZED -> "Session Sign-In Required"
+                                    ErrorType.FORBIDDEN -> "Access Restricted"
+                                    ErrorType.NO_INTERNET -> "Offline — No Cached Data"
+                                    else -> "Telemetry Unavailable"
+                                },
                                 style = MaterialTheme.typography.titleMedium,
                                 color = palette.textPrimary
                             )
@@ -297,12 +311,45 @@ private fun DashboardScreen(
                     }
                 }
             }
+            effectiveRisk == null -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(20.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    GlassCard {
+                        Text(
+                            text = "No Risk Telemetry Available",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Connect to an authenticated MarketMind backend or enable Demo Mode in Settings.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        HapticPrimaryButton(
+                            text = "Refresh",
+                            onClick = onRefresh,
+                            icon = Icons.Rounded.Refresh,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
             else -> {
-                val risk = effectiveRisk ?: MockDataProvider.getMockRiskData()
-                val regime = effectiveRegime ?: MockDataProvider.getMockRegimeData()
+                val risk = effectiveRisk
+                val regime = effectiveRegime
                 val drivers = remember(risk, regime, assets, activeMood) {
                     QuantSimulator.buildRiskDrivers(risk, regime, assets, activeMood)
                 }
+                val isCachedStale = (riskState as? UiState.Success)?.isStale == true ||
+                    riskState is UiState.Error ||
+                    risk.dataFreshness?.isStale == true ||
+                    risk.dataFreshness?.mode == "local"
 
                 Column(
                     modifier = Modifier
@@ -311,6 +358,45 @@ private fun DashboardScreen(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    if (isDemoMode || isCachedStale) {
+                        GlassCard(
+                            accentGlow = if (isDemoMode) palette.accentSecondary else palette.riskWatch,
+                            contentPadding = PaddingValues(12.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.WarningAmber,
+                                        contentDescription = null,
+                                        tint = if (isDemoMode) palette.accentSecondary else palette.riskWatch,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = when {
+                                            isDemoMode -> "Demo mode: these are sample results, not live market data."
+                                            riskState is UiState.Error -> "Couldn't refresh market data. Showing saved data from ${risk.asOfTimestamp}. Pull down to try again."
+                                            risk.dataFreshness?.mode == "local" -> "Saved market data from ${risk.asOfTimestamp}; live updates are off."
+                                            else -> "Market data may be out of date. Last saved: ${risk.asOfTimestamp}. Pull down to refresh."
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.textPrimary
+                                    )
+                                }
+                                if (!isDemoMode && riskState is UiState.Error) {
+                                    TextButton(
+                                        onClick = onOpenSettings,
+                                        modifier = Modifier.align(Alignment.End)
+                                    ) {
+                                        Text("Check connection settings", color = palette.accent)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // 1. Live Regime Preview Switcher Strip
                     StaggeredEntrance(index = 0) {
                         RegimePreviewStrip(
@@ -332,18 +418,28 @@ private fun DashboardScreen(
                             ) {
                                 Column {
                                     Text(
-                                        text = "Market Risk Index",
+                                        text = "Market Risk Score",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = palette.textPrimary
                                     )
                                     Text(
-                                        text = "As of ${risk.asOfTimestamp}",
+                                        text = "Score for next 10 trading days • not a probability",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = palette.textSecondary
+                                    )
+                                    Text(
+                                        text = "Data through ${risk.asOfTimestamp} • Model v${risk.modelVersion ?: "1.2.0"}",
                                         style = tabularStyle(MaterialTheme.typography.labelSmall),
                                         color = palette.textMuted
                                     )
                                 }
-                                ConfidenceBadge(
-                                    confidencePct = (regime.confidence ?: 86f).roundToInt().coerceIn(50, 98)
+                                RiskStatusPill(
+                                    label = if (previewOverride != null) "Scenario Preview" else risk.category,
+                                    tone = when (risk.category.lowercase(Locale.ROOT)) {
+                                        "action" -> SemanticTone.DANGER
+                                        "watch" -> SemanticTone.WATCH
+                                        else -> SemanticTone.CALM
+                                    }
                                 )
                             }
 
@@ -358,10 +454,20 @@ private fun DashboardScreen(
 
                             Spacer(modifier = Modifier.height(14.dp))
 
-                            val beginnerSummary = when (activeMood) {
-                                MarketMood.CALM -> "Markets look steady right now—risk signals are below watch limits, supporting balanced equity exposure."
-                                MarketMood.VOLATILE -> "Moderate turbulence detected—tilting slightly toward gold and sovereign bonds cushions daily swings."
-                                MarketMood.BEARISH -> "High stress signal active—defensive bond and gold weighting helps protect capital from steep drawdowns."
+                            val beginnerSummary = if (previewOverride != null) {
+                                "Scenario preview: this shows how a ${activeMood.name.lowercase(Locale.ROOT)} market pattern affects the portfolio policy. The risk score above is still the latest model reading; it is not recalculated for this preview."
+                            } else {
+                                val marketPattern = when (activeMood) {
+                                    MarketMood.CALM -> "The detected market pattern is Calm, with relatively steady price movement."
+                                    MarketMood.VOLATILE -> "The detected market pattern is Volatile, with larger price swings."
+                                    MarketMood.BEARISH -> "The detected market pattern is Bearish, with downward market movement."
+                                }
+                                val scoreMeaning = when (risk.category.lowercase(Locale.ROOT)) {
+                                    "action" -> "The risk score has remained above the higher alert line."
+                                    "watch" -> "The risk score has reached the Watch line, an early warning to review conditions."
+                                    else -> "The risk score is below the Watch line."
+                                }
+                                "$marketPattern $scoreMeaning These are separate signals and can differ. The score is not a calibrated probability, and it does not predict a guaranteed loss."
                             }
                             PlainEnglishCallout(summary = beginnerSummary)
 
@@ -376,7 +482,7 @@ private fun DashboardScreen(
                                     else -> null
                                 }
                                 if (ai != null) append(ai)
-                            }.ifBlank { "Ensemble LSTM sequence model evaluates 60-session cross-asset volatility and drawdown probabilities." }
+                            }.ifBlank { "LSTM sequence model evaluates ${risk.sequenceLength}-session cross-asset volatility and drawdown scores (uncalibrated)." }
 
                             WhyExpandableDrawer(
                                 title = "Why? AI & Quantitative Reasoning",
@@ -386,11 +492,13 @@ private fun DashboardScreen(
                     }
 
                     // 3. HMM Market Regime Card
-                    StaggeredEntrance(index = 2) {
-                        RegimeBreakdownCard(
-                            regime = regime,
-                            onOpenGuide = onOpenRegimeGuide
-                        )
+                    if (regime != null) {
+                        StaggeredEntrance(index = 2) {
+                            RegimeBreakdownCard(
+                                regime = regime,
+                                onOpenGuide = onOpenRegimeGuide
+                            )
+                        }
                     }
 
                     // 4. Risk Drivers Bento Grid
@@ -476,8 +584,12 @@ private fun DashboardScreen(
                                 items(assets, key = { it.id }) { asset ->
                                     val isPositive = asset.changePercent >= 0.0
                                     val toneColor = if (isPositive) palette.marketPositive else palette.marketNegative
-                                    val spark = remember(asset.id, asset.changePercent) {
-                                        MockDataProvider.getMockSparkline(asset.id, asset.changePercent)
+                                    val spark = remember(asset.id, asset.changePercent, isDemoMode) {
+                                        if (isDemoMode) {
+                                            com.example.marketmind.data.repository.MockDataProvider.getMockSparkline(asset.id, asset.changePercent)
+                                        } else {
+                                            emptyList()
+                                        }
                                     }
                                     GlassCard(
                                         modifier = Modifier.width(176.dp),
@@ -509,13 +621,21 @@ private fun DashboardScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Spacer(modifier = Modifier.height(8.dp))
-                                        MiniSparkline(
-                                            values = spark,
-                                            color = toneColor,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(34.dp)
-                                        )
+                                        if (spark.isNotEmpty()) {
+                                            MiniSparkline(
+                                                values = spark,
+                                                color = toneColor,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(34.dp)
+                                            )
+                                        } else {
+                                            Text(
+                                                text = "As of ${asset.asOfDate ?: "--"}",
+                                                style = tabularStyle(MaterialTheme.typography.labelSmall),
+                                                color = palette.textMuted
+                                            )
+                                        }
                                         Spacer(modifier = Modifier.height(8.dp))
                                         Text(
                                             text = Formatters.formatPrice(asset.price, currency),
@@ -548,12 +668,12 @@ private fun DashboardScreen(
                                         color = palette.textPrimary
                                     )
                                     Text(
-                                        text = "LSTM 10-Session Tail-Stress Trajectory",
+                                        text = "Risk Score History",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = palette.textSecondary
                                     )
                                 }
-                                ConfidenceBadge(confidencePct = 85)
+                                RiskStatusPill(label = "Uncalibrated", tone = SemanticTone.INFO)
                             }
                             Spacer(modifier = Modifier.height(12.dp))
                             RiskHistoryChart(
@@ -562,7 +682,7 @@ private fun DashboardScreen(
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             PlainEnglishCallout(
-                                summary = "Shaded zones show Calm (green), Watch (amber), and Action (red) thresholds. Crossing the dashed red line signals elevated drawdown risk."
+                                summary = "See how the model's risk score has changed. The Watch and Action lines mark the model's early and sustained alerts. Past scores do not predict future returns."
                             )
                         }
                     }
@@ -659,10 +779,11 @@ private fun RegimeBreakdownCard(
         "bearish" -> SemanticTone.DANGER
         else -> SemanticTone.WATCH
     }
-    val persistencePct = when (regime.regime.lowercase(Locale.ROOT)) {
-        "calm" -> "96.2% persistence"
-        "bearish" -> "91.8% persistence"
-        else -> "95.4% persistence"
+    val patternSummary = when (regime.regime.lowercase(Locale.ROOT)) {
+        "calm" -> "Recent prices have moved relatively steadily."
+        "volatile" -> "Recent prices have had larger swings than usual."
+        "bearish" -> "Recent market movements have mostly been downward."
+        else -> "This describes the market pattern in recent data."
     }
 
     GlassCard {
@@ -672,7 +793,7 @@ private fun RegimeBreakdownCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Market Regime Detection",
+                text = "Market Pattern",
                 style = MaterialTheme.typography.titleMedium,
                 color = palette.textPrimary
             )
@@ -685,14 +806,14 @@ private fun RegimeBreakdownCard(
         ) {
             RiskStatusPill(label = "${regime.regime} Market", tone = tone)
             Text(
-                text = "HMM • $persistencePct",
+                text = "Current market pattern",
                 style = tabularStyle(MaterialTheme.typography.labelSmall),
                 color = palette.textSecondary
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = regime.description ?: "Causal 3-state Hidden Markov Model filtered posterior probabilities.",
+            text = patternSummary,
             style = MaterialTheme.typography.bodySmall,
             color = palette.textSecondary
         )

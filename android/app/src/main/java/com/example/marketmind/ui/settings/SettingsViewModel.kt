@@ -1,6 +1,7 @@
 package com.example.marketmind.ui.settings
 
 import android.app.Application
+import android.content.pm.ApplicationInfo
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.marketmind.data.cache.SettingsDataStore
@@ -68,11 +69,20 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun saveBaseUrl(url: String) {
+    fun saveBaseUrl(url: String): String? {
+        val isDebuggable =
+            getApplication<Application>().applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val (valid, error) = SettingsDataStore.validateBackendUrl(url, isDebuggable)
+        if (!valid) {
+            _connectionSuccess.value = false
+            _connectionResult.value = error ?: "Invalid backend URL."
+            return error
+        }
         viewModelScope.launch {
-            settingsDataStore.saveBaseUrl(url)
+            settingsDataStore.saveBaseUrl(url.trim())
             refreshDataStatus()
         }
+        return null
     }
 
     fun saveAutoRefresh(enabled: Boolean) {
@@ -107,11 +117,19 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun testConnection(url: String) {
+        val isDebuggable =
+            getApplication<Application>().applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val (valid, error) = SettingsDataStore.validateBackendUrl(url, isDebuggable)
+        if (!valid) {
+            _connectionSuccess.value = false
+            _connectionResult.value = error ?: "Invalid backend URL."
+            return
+        }
         viewModelScope.launch {
             _isTesting.value = true
             _connectionSuccess.value = null
             _connectionResult.value = "Testing connection to $url..."
-            val (success, message) = repository.testConnection(url)
+            val (success, message) = repository.testConnection(url.trim())
             _isTesting.value = false
             _connectionSuccess.value = success
             _connectionResult.value = message

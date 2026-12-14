@@ -68,9 +68,12 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavOptions
 import androidx.navigation.fragment.findNavController
+import com.example.marketmind.BuildConfig
 import com.example.marketmind.R
+import kotlinx.coroutines.launch
 import com.example.marketmind.data.cache.SettingsDataStore
 import com.example.marketmind.domain.model.DataStatusInfo
 import com.example.marketmind.ui.common.AppTelemetryViewModel
@@ -151,8 +154,9 @@ class SettingsFragment : Fragment() {
                         isTesting = isTesting,
                         onBack = { findNavController().navigateUp() },
                         onSaveUrl = { url ->
-                            viewModel.saveBaseUrl(url)
-                            Toast.makeText(requireContext(), "Backend URL saved.", Toast.LENGTH_SHORT).show()
+                            val err = viewModel.saveBaseUrl(url)
+                            val msg = err ?: "Backend URL saved."
+                            Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
                         },
                         onTestConnection = { viewModel.testConnection(it) },
                         onRefreshDataStatus = { viewModel.refreshDataStatus() },
@@ -170,9 +174,9 @@ class SettingsFragment : Fragment() {
                             findNavController().navigate(R.id.action_settings_to_regime_guide)
                         },
                         onSignOut = {
-                            val auth = getFirebaseAuth() ?: return@SettingsScreen
-                            if (auth.currentUser != null) {
-                                auth.signOut()
+                            viewLifecycleOwner.lifecycleScope.launch {
+                                telemetryViewModel.clearSessionState()
+                                getFirebaseAuth()?.signOut()
                                 val options = NavOptions.Builder()
                                     .setPopUpTo(R.id.navigation_dashboard, true)
                                     .setLaunchSingleTop(true)
@@ -410,11 +414,20 @@ private fun SettingsScreen(
                             color = palette.textPrimary
                         )
                         Text(
-                            text = statusInfo?.let {
-                                "${it.provider} • Model as of ${it.modelAsOf}"
-                            } ?: "Inspecting market data feed freshness...",
+                            text = when {
+                                dataStatusState is UiState.Error -> dataStatusState.message
+                                statusInfo != null -> {
+                                    val ageLabel = statusInfo.ageDays?.let { " • ${it}d old" } ?: ""
+                                    "${statusInfo.provider} • ${statusInfo.freshnessStatus} • as of ${statusInfo.modelAsOf}$ageLabel"
+                                }
+                                else -> "Inspecting market data feed freshness..."
+                            },
                             style = MaterialTheme.typography.labelSmall,
-                            color = palette.textSecondary
+                            color = if (dataStatusState is UiState.Error || statusInfo?.isStale == true) {
+                                palette.riskWatch
+                            } else {
+                                palette.textSecondary
+                            }
                         )
                     }
                     IconButton(onClick = onRefreshDataStatus) {
@@ -582,7 +595,7 @@ private fun SettingsScreen(
                     color = palette.textPrimary
                 )
                 Text(
-                    text = "MarketMind 2026 UI • Model v1.1.0",
+                    text = "MarketMind Android v${BuildConfig.VERSION_NAME} • Model v${(dataStatusState as? UiState.Success)?.data?.modelVersion ?: "1.2.0"}",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textSecondary
                 )

@@ -3,17 +3,20 @@ package com.example.marketmind.data.repository
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import com.example.marketmind.data.api.ApiClient
+import com.example.marketmind.data.api.AuthTokenProvider
+import com.example.marketmind.data.api.FirebaseAuthTokenProvider
 import com.example.marketmind.data.api.MarketMindApiService
+import com.example.marketmind.data.cache.CacheStore
 import com.example.marketmind.data.cache.LocalCacheManager
 import com.example.marketmind.data.cache.SettingsDataStore
 import com.example.marketmind.data.dto.CurrentAllocationRequestDto
 import com.example.marketmind.domain.mapper.MarketMappers
 import com.example.marketmind.domain.model.*
 import com.example.marketmind.ui.common.ErrorType
-import com.example.marketmind.ui.common.Formatters
 import com.example.marketmind.ui.common.NetworkMonitor
 import com.example.marketmind.ui.common.UiState
 import com.google.gson.Gson
+import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
@@ -23,16 +26,35 @@ import retrofit2.Response
 import java.io.IOException
 import java.net.SocketTimeoutException
 
-class MarketRepositoryImpl(
-    context: Context,
-    private val cacheManager: LocalCacheManager = LocalCacheManager(context),
-    private val settingsDataStore: SettingsDataStore = SettingsDataStore(context),
-    private val networkMonitor: NetworkMonitor = NetworkMonitor(context),
+class MarketRepositoryImpl internal constructor(
+    private val cacheStore: CacheStore,
+    private val readBaseUrl: suspend () -> String,
+    private val readDemoMode: suspend () -> Boolean,
+    private val isOnline: () -> Boolean,
+    private val authTokenProvider: AuthTokenProvider,
+    private val apiServiceFactory: (String) -> MarketMindApiService = { ApiClient.createApiService(it) },
     private val gson: Gson = Gson()
 ) : MarketRepository {
 
+    constructor(
+        context: Context,
+        cacheManager: LocalCacheManager = LocalCacheManager(context),
+        settingsDataStore: SettingsDataStore = SettingsDataStore(context),
+        networkMonitor: NetworkMonitor = NetworkMonitor(context),
+        authTokenProvider: AuthTokenProvider = FirebaseAuthTokenProvider(context),
+        gson: Gson = Gson()
+    ) : this(
+        cacheStore = cacheManager,
+        readBaseUrl = { settingsDataStore.baseUrl.first() },
+        readDemoMode = { settingsDataStore.demoMode.first() },
+        isOnline = { networkMonitor.isCurrentlyOnline() },
+        authTokenProvider = authTokenProvider,
+        apiServiceFactory = { ApiClient.createApiService(it) },
+        gson = gson
+    )
+
     private suspend fun getApiService(): MarketMindApiService =
-        ApiClient.createApiService(settingsDataStore.baseUrl.first())
+        apiServiceFactory(readBaseUrl())
 
     override fun getRiskData(): Flow<UiState<RiskData>> = fetchWithCache(
         cacheKey = LocalCacheManager.KEY_CACHE_RISK,
@@ -41,7 +63,7 @@ class MarketRepositoryImpl(
         mapper = MarketMappers::mapRisk,
         timestampOf = { it.asOfTimestamp },
         mockProvider = { MockDataProvider.getMockRiskData() },
-        networkCall = { it.getPredictRisk() }
+        networkCall = { service, authHeader -> service.getPredictRisk(authHeader) }
     )
 
     override fun getRegimeData(): Flow<UiState<RegimeData>> = fetchWithCache(
@@ -51,7 +73,7 @@ class MarketRepositoryImpl(
         mapper = MarketMappers::mapRegime,
         timestampOf = { it.asOfTimestamp },
         mockProvider = { MockDataProvider.getMockRegimeData() },
-        networkCall = { it.getMarketRegime() }
+        networkCall = { service, authHeader -> service.getMarketRegime(authHeader) }
     )
 
     override fun getMarketOverview(): Flow<UiState<List<MarketAsset>>> = fetchWithCache(
@@ -61,9 +83,9 @@ class MarketRepositoryImpl(
         mapper = MarketMappers::mapMarketOverview,
         isValid = { it.isNotEmpty() },
         emitEmptyOnInvalid = true,
-        timestampOf = { Formatters.formatTimestamp(null) },
+        timestampOf = { it.firstOrNull()?.asOfDate },
         mockProvider = { MockDataProvider.getMockMarketOverview() },
-        networkCall = { it.getMarketOverview() }
+        networkCall = { service, authHeader -> service.getMarketOverview(authHeader) }
     )
 
     override fun getPortfolioRecommendation(): Flow<UiState<PortfolioRecommendation>> = fetchWithCache(
@@ -73,7 +95,7 @@ class MarketRepositoryImpl(
         mapper = MarketMappers::mapPortfolioRecommendation,
         timestampOf = { it.asOfTimestamp },
         mockProvider = { MockDataProvider.getMockPortfolioRecommendation() },
-        networkCall = { it.getPortfolioRecommend() }
+        networkCall = { service, authHeader -> service.getPortfolioRecommend(authHeader) }
     )
 
     override fun simulatePortfolioRecommendation(
@@ -82,12 +104,21 @@ class MarketRepositoryImpl(
         bonds: Double
     ): Flow<UiState<PortfolioRecommendation>> = flow {
         emit(UiState.Loading)
-        if (settingsDataStore.demoMode.first() || !networkMonitor.isCurrentlyOnline()) {
+        if (readDemoMode()) {
             val sim = MockDataProvider.simulateCustomPortfolio(nifty50, gold, bonds)
             emit(UiState.Success(sim, isStale = false, asOfTimestamp = sim.asOfTimestamp))
             return@flow
         }
-        executeNetworkRequest(
+        if (!isOnline()) {
+            emit(
+                UiState.Error(
+                    ErrorType.NO_INTERNET,
+                    "Network offline. Live rebalance simulation requires an active backend connection."
+                )
+            )
+            return@flow
+        }
+        executeAuthenticatedRequest(
             resourceName = "portfolio simulation",
             mapper = MarketMappers::mapPortfolioRecommendation,
             isValid = { it != null },
@@ -95,8 +126,9 @@ class MarketRepositoryImpl(
             timestampOf = { it.asOfTimestamp },
             cachedModel = null,
             onCacheSave = {},
-            networkCall = {
+            networkCall = { authHeader ->
                 getApiService().simulatePortfolioRecommend(
+                    authHeader,
                     CurrentAllocationRequestDto(nifty50, gold, bonds)
                 )
             }
@@ -110,9 +142,9 @@ class MarketRepositoryImpl(
         mapper = MarketMappers::mapAnalytics,
         isValid = { it.performancePoints.isNotEmpty() || it.riskMetrics.isNotEmpty() },
         emitEmptyOnInvalid = true,
-        timestampOf = { it.asOfTimestamp ?: Formatters.formatTimestamp(null) },
+        timestampOf = { it.asOfTimestamp },
         mockProvider = { MockDataProvider.getMockAnalytics("1M") },
-        networkCall = { it.getAnalytics() }
+        networkCall = { service, authHeader -> service.getAnalytics(authHeader) }
     )
 
     override fun getModelPerformance(): Flow<UiState<ModelPerformanceData>> = fetchWithCache(
@@ -120,9 +152,9 @@ class MarketRepositoryImpl(
         dtoClass = com.example.marketmind.data.dto.ModelPerformanceDto::class.java,
         resourceName = "model evaluation",
         mapper = MarketMappers::mapModelPerformance,
-        timestampOf = { null },
+        timestampOf = { it.testRange },
         mockProvider = { MockDataProvider.getMockModelPerformance() },
-        networkCall = { it.getModelPerformance() }
+        networkCall = { service, authHeader -> service.getModelPerformance(authHeader) }
     )
 
     override fun getDataStatus(): Flow<UiState<DataStatusInfo>> = fetchWithCache(
@@ -132,12 +164,12 @@ class MarketRepositoryImpl(
         mapper = MarketMappers::mapDataStatus,
         timestampOf = { it.modelAsOf },
         mockProvider = { MockDataProvider.getMockDataStatus() },
-        networkCall = { it.getDataStatus() }
+        networkCall = { service, authHeader -> service.getDataStatus(authHeader) }
     )
 
     override suspend fun testConnection(baseUrl: String): Pair<Boolean, String> {
         return try {
-            val response = ApiClient.createApiService(baseUrl).getHealth()
+            val response = apiServiceFactory(baseUrl).getHealth()
             when {
                 response.isSuccessful && response.body()?.status == "ok" ->
                     true to "Connected successfully (HTTP ${response.code()})"
@@ -160,38 +192,41 @@ class MarketRepositoryImpl(
         emitEmptyOnInvalid: Boolean = false,
         timestampOf: (Domain) -> String?,
         mockProvider: () -> Domain,
-        networkCall: suspend (MarketMindApiService) -> Response<Dto>
+        networkCall: suspend (MarketMindApiService, String) -> Response<Dto>
     ): Flow<UiState<Domain>> = flow {
         emit(UiState.Loading)
 
-        val cachedModel = readCachedModel(cacheKey, dtoClass, mapper, isValid)
-        if (cachedModel != null) {
-            emit(UiState.Success(cachedModel, isStale = true, asOfTimestamp = timestampOf(cachedModel)))
-        }
-
-        val isDemo = settingsDataStore.demoMode.first()
-        if (isDemo && cachedModel == null) {
+        // Demo mode never reads live cache or contacts backend endpoints.
+        if (readDemoMode()) {
             val mock = mockProvider()
             emit(UiState.Success(mock, isStale = false, asOfTimestamp = timestampOf(mock)))
             return@flow
         }
 
-        if (!networkMonitor.isCurrentlyOnline()) {
-            if (cachedModel == null) {
+        val cachedModel = readCachedModel(cacheKey, dtoClass, mapper, isValid)
+        if (!isOnline()) {
+            if (cachedModel != null) {
+                emit(UiState.Success(cachedModel, isStale = true, asOfTimestamp = timestampOf(cachedModel)))
+            } else {
                 emit(UiState.Error(ErrorType.NO_INTERNET, "No network connection and no cached $resourceName data."))
             }
             return@flow
         }
 
-        executeNetworkRequest(
+        if (cachedModel != null) {
+            emit(UiState.Success(cachedModel, isStale = true, asOfTimestamp = timestampOf(cachedModel)))
+        }
+
+        val service = getApiService()
+        executeAuthenticatedRequest(
             resourceName = resourceName,
             mapper = mapper,
             isValid = { it != null && isValid(it) },
             emitEmptyOnInvalid = emitEmptyOnInvalid,
             timestampOf = timestampOf,
             cachedModel = cachedModel,
-            onCacheSave = { dto -> cacheManager.saveCache(cacheKey, gson.toJson(dto)) },
-            networkCall = { networkCall(getApiService()) }
+            onCacheSave = { dto -> cacheStore.saveCache(cacheKey, gson.toJson(dto)) },
+            networkCall = { authHeader -> networkCall(service, authHeader) }
         )
     }
 
@@ -201,7 +236,7 @@ class MarketRepositoryImpl(
         mapper: (Dto?) -> Domain?,
         isValid: (Domain) -> Boolean
     ): Domain? {
-        val cachedJson = cacheManager.getCache(cacheKey)
+        val cachedJson = cacheStore.getCache(cacheKey)
         if (cachedJson.isNullOrEmpty()) return null
         return try {
             val dto = gson.fromJson(cachedJson, dtoClass)
@@ -211,7 +246,27 @@ class MarketRepositoryImpl(
         }
     }
 
-    private suspend fun <Dto, Domain : Any> FlowCollector<UiState<Domain>>.executeNetworkRequest(
+    private fun extractErrorDetail(response: Response<*>): String? {
+        val raw = try {
+            response.errorBody()?.string()
+        } catch (_: Exception) {
+            null
+        } ?: return null
+        return try {
+            val obj = gson.fromJson(raw, JsonObject::class.java)
+            val detail = obj.get("detail")
+            when {
+                detail == null -> null
+                detail.isJsonPrimitive -> detail.asString
+                detail.isJsonObject -> detail.asJsonObject.get("message")?.asString
+                else -> null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private suspend fun <Dto, Domain : Any> FlowCollector<UiState<Domain>>.executeAuthenticatedRequest(
         resourceName: String,
         mapper: (Dto?) -> Domain?,
         isValid: (Domain?) -> Boolean,
@@ -219,10 +274,37 @@ class MarketRepositoryImpl(
         timestampOf: (Domain) -> String?,
         cachedModel: Domain?,
         onCacheSave: suspend (Dto) -> Unit,
-        networkCall: suspend () -> Response<Dto>
+        networkCall: suspend (String) -> Response<Dto>
     ) {
+        val initialToken = authTokenProvider.getIdToken(forceRefresh = false)
+        if (initialToken.isNullOrBlank()) {
+            emit(
+                UiState.Error(
+                    ErrorType.UNAUTHORIZED,
+                    "Sign in required to access $resourceName telemetry.",
+                    cachedData = null
+                )
+            )
+            return
+        }
+
         try {
-            val response = networkCall()
+            var response = networkCall("Bearer $initialToken")
+            if (response.code() == 401) {
+                val refreshedToken = authTokenProvider.getIdToken(forceRefresh = true)
+                if (refreshedToken.isNullOrBlank()) {
+                    emit(
+                        UiState.Error(
+                            ErrorType.UNAUTHORIZED,
+                            "Authentication session expired. Please sign in again.",
+                            cachedData = null
+                        )
+                    )
+                    return
+                }
+                response = networkCall("Bearer $refreshedToken")
+            }
+
             if (response.isSuccessful) {
                 val dto = response.body()
                 val model = mapper(dto)
@@ -235,8 +317,37 @@ class MarketRepositoryImpl(
                     emit(UiState.Error(ErrorType.PARSE_ERROR, "Backend returned an invalid $resourceName response.", cachedModel))
                 }
             } else {
-                val errorType = if (response.code() >= 500) ErrorType.BACKEND_UNAVAILABLE else ErrorType.API_ERROR
-                emit(UiState.Error(errorType, "Failed loading $resourceName (HTTP ${response.code()}).", cachedModel))
+                val detail = extractErrorDetail(response)
+                when (response.code()) {
+                    401 -> emit(
+                        UiState.Error(
+                            ErrorType.UNAUTHORIZED,
+                            detail ?: "Session expired. Please sign in again.",
+                            cachedData = null
+                        )
+                    )
+                    403 -> emit(
+                        UiState.Error(
+                            ErrorType.FORBIDDEN,
+                            detail ?: "Access denied for your account.",
+                            cachedData = null
+                        )
+                    )
+                    in 500..599 -> emit(
+                        UiState.Error(
+                            ErrorType.BACKEND_UNAVAILABLE,
+                            detail ?: "Failed loading $resourceName (HTTP ${response.code()}).",
+                            cachedModel
+                        )
+                    )
+                    else -> emit(
+                        UiState.Error(
+                            ErrorType.API_ERROR,
+                            detail ?: "Failed loading $resourceName (HTTP ${response.code()}).",
+                            cachedModel
+                        )
+                    )
+                }
             }
         } catch (e: SocketTimeoutException) {
             emit(UiState.Error(ErrorType.TIMEOUT, e.localizedMessage ?: "Timed out fetching $resourceName.", cachedModel))

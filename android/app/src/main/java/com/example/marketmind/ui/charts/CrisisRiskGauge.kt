@@ -63,7 +63,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Semicircular 0-100% Crisis Risk Gauge with spring-physics needle, segmented zones,
+ * Semicircular 0-100 risk score gauge with spring-physics needle, segmented zones,
  * threshold marker, outward ripple on threshold crossing, and 7-day trend sparkline.
  */
 @Composable
@@ -135,17 +135,15 @@ fun CrisisRiskGauge(
     val statusLabel = when {
         category.equals("Action", true) -> "Sustained Risk Alert"
         category.equals("Watch", true) -> "Elevated Watch"
-        clampedTarget < 25f -> "Low Crisis Risk"
-        clampedTarget < 50f -> "Moderate Risk"
-        clampedTarget < 75f -> "Elevated Risk"
-        else -> "Critical Risk"
+        clampedTarget >= clampedThreshold * 0.72f -> "Near Watch line"
+        else -> "Below Watch line"
     }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .semantics {
-                contentDescription = "Crisis risk gauge ${String.format(Locale.US, "%.1f", clampedTarget)} percent, $statusLabel"
+                contentDescription = "Risk score ${String.format(Locale.US, "%.1f", clampedTarget)} out of 100, $statusLabel"
             },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -290,7 +288,7 @@ fun CrisisRiskGauge(
             ) {
                 AnimatedFloatText(
                     targetValue = clampedTarget,
-                    formatter = { String.format(Locale.US, "%.1f%%", it) },
+                    formatter = { String.format(Locale.US, "%.1f", it) },
                     style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
                     color = palette.textPrimary
                 )
@@ -304,11 +302,17 @@ fun CrisisRiskGauge(
         ) {
             RiskStatusPill(label = statusLabel, tone = tone)
             Text(
-                text = "Watch >= ${String.format(Locale.US, "%.0f%%", clampedThreshold)}",
+                text = "out of 100",
                 style = tabularStyle(MaterialTheme.typography.labelSmall),
                 color = palette.textMuted
             )
         }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = "Watch line: ${String.format(Locale.US, "%.0f", clampedThreshold)} / 100 • early warning",
+            style = tabularStyle(MaterialTheme.typography.labelSmall),
+            color = palette.textMuted
+        )
 
         if (sevenDayTrend.size >= 2) {
             Spacer(modifier = Modifier.height(14.dp))
@@ -319,13 +323,13 @@ fun CrisisRiskGauge(
             ) {
                 Column {
                     Text(
-                        text = "7-DAY RISK TRAJECTORY",
+                        text = "RISK SCORE CHANGE • 7 DAYS",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = palette.textMuted
                     )
                     val delta7d = sevenDayTrend.last() - sevenDayTrend.first()
                     Text(
-                        text = String.format(Locale.US, "%+.1f pts vs 7d ago", delta7d),
+                        text = String.format(Locale.US, "%+.1f points", delta7d),
                         style = tabularStyle(MaterialTheme.typography.labelMedium),
                         color = if (delta7d > 0f) palette.riskDanger else palette.riskCalm
                     )

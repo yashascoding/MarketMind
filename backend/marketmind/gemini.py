@@ -9,9 +9,12 @@ from urllib.parse import quote
 
 import requests
 
+from marketmind.logging_utils import redact_sensitive_text
+
 GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 EXPLANATION_CACHE_SECONDS = 900
+DEFAULT_GEMINI_TIMEOUT_SECONDS = 15.0
 
 
 class GeminiFlashError(RuntimeError):
@@ -24,6 +27,7 @@ class GeminiFlashClient:
         api_key: str | None = None,
         model: str | None = None,
         cache_seconds: int = EXPLANATION_CACHE_SECONDS,
+        timeout_seconds: float = DEFAULT_GEMINI_TIMEOUT_SECONDS,
     ) -> None:
         self.api_key = (
             os.environ.get("GEMINI_API_KEY", "").strip()
@@ -34,6 +38,7 @@ class GeminiFlashClient:
             model or os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
         ).strip()
         self.cache_seconds = cache_seconds
+        self.timeout_seconds = max(1.0, float(timeout_seconds))
         self._lock = Lock()
         self._cached_input: str | None = None
         self._cached_explanation: str | None = None
@@ -92,15 +97,16 @@ class GeminiFlashClient:
                             "maxOutputTokens": 180,
                         },
                     },
-                    timeout=15,
+                    timeout=self.timeout_seconds,
                 )
             except requests.RequestException as error:
+                safe_reason = redact_sensitive_text(str(error))
                 raise GeminiFlashError(
-                    f"Gemini request failed: {error}"
+                    f"Gemini request failed ({type(error).__name__}): {safe_reason}"
                 ) from error
 
             if not response.ok:
-                detail = response.text[:500].strip()
+                detail = redact_sensitive_text((response.text or "")[:300].strip())
                 raise GeminiFlashError(
                     f"Gemini API returned HTTP {response.status_code}"
                     + (f": {detail}" if detail else ".")

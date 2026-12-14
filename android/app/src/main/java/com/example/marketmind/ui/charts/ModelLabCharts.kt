@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.marketmind.domain.model.CalibrationBin
 import com.example.marketmind.ui.theme.LocalReducedMotion
 import com.example.marketmind.ui.theme.MarketMindTheme
 import com.example.marketmind.ui.theme.tabularStyle
@@ -60,6 +61,8 @@ import java.util.Locale
 fun AnimatedPipelineDiagram(
     selectedStage: Int,
     onSelectStage: (Int) -> Unit,
+    sequenceLength: Int = 20,
+    featureCount: Int = 128,
     modifier: Modifier = Modifier
 ) {
     val palette = MarketMindTheme.palette
@@ -84,8 +87,8 @@ fun AnimatedPipelineDiagram(
 
     val stages = listOf(
         "15 CSVs" to "Aligned",
-        "128 Feat" to "1D Lag",
-        "LSTM+HMM" to "60d Seq",
+        "$featureCount Feat" to "1D Lag",
+        "LSTM+HMM" to "${sequenceLength}d Seq",
         "Policy" to "Target Wt"
     )
 
@@ -246,21 +249,33 @@ fun MorphingModelBars(
 }
 
 /**
- * Calibration Curve preview comparing predicted risk probability bins vs. empirical event rates.
+ * Calibration Curve comparing empirical predicted risk score bins vs. observed event rates.
  */
 @Composable
 fun CalibrationPreviewChart(
+    bins: List<CalibrationBin>,
+    brierScore: Double?,
     modifier: Modifier = Modifier
 ) {
     val palette = MarketMindTheme.palette
-    // Representative test calibration bins from unseen evaluation
-    val bins = listOf(
-        0.15f to 0.04f,
-        0.30f to 0.09f,
-        0.45f to 0.19f,
-        0.60f to 0.34f,
-        0.75f to 0.56f
-    )
+    if (bins.isEmpty()) {
+        Column(modifier = modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+            Text(
+                text = "Calibration bins unavailable from this backend payload.",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textSecondary
+            )
+            brierScore?.let {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = String.format(Locale.US, "Test Brier Score: %.3f (Uncalibrated)", it),
+                    style = tabularStyle(MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)),
+                    color = palette.accent
+                )
+            }
+        }
+        return
+    }
     Column(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
@@ -276,7 +291,7 @@ fun CalibrationPreviewChart(
                 val h = (size.height - padT - padB).coerceAtLeast(1f)
 
                 fun pt(xFrac: Float, yFrac: Float) =
-                    Offset(padL + xFrac * w, padT + h * (1f - yFrac))
+                    Offset(padL + xFrac.coerceIn(0f, 1f) * w, padT + h * (1f - yFrac.coerceIn(0f, 1f)))
 
                 // Perfect calibration diagonal
                 drawLine(
@@ -288,8 +303,8 @@ fun CalibrationPreviewChart(
                 )
 
                 val curve = Path()
-                bins.forEachIndexed { idx, (px, py) ->
-                    val p = pt(px, py)
+                bins.forEachIndexed { idx, bin ->
+                    val p = pt(bin.meanPredictedScore, bin.observedEventRate)
                     if (idx == 0) curve.moveTo(p.x, p.y) else curve.lineTo(p.x, p.y)
                 }
                 drawPath(
@@ -297,8 +312,8 @@ fun CalibrationPreviewChart(
                     color = palette.accentSecondary,
                     style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
                 )
-                bins.forEach { (px, py) ->
-                    val p = pt(px, py)
+                bins.forEach { bin ->
+                    val p = pt(bin.meanPredictedScore, bin.observedEventRate)
                     drawCircle(color = Color.White, radius = 4.5.dp.toPx(), center = p)
                     drawCircle(color = palette.accentSecondary, radius = 2.8.dp.toPx(), center = p)
                 }
@@ -326,7 +341,7 @@ fun CalibrationPreviewChart(
                 color = palette.textMuted
             )
             Text(
-                text = "Brier: 0.160",
+                text = brierScore?.let { String.format(Locale.US, "Brier: %.3f (Uncalibrated)", it) } ?: "Brier: --",
                 style = tabularStyle(MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)),
                 color = palette.accent
             )

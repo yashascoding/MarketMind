@@ -5,22 +5,29 @@ import com.example.marketmind.domain.model.*
 import com.example.marketmind.ui.views.PerformancePoint
 import com.example.marketmind.ui.views.RegimeSegment
 import com.example.marketmind.ui.views.RiskPoint
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 object MarketMappers {
 
-    private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+    private fun mapFreshness(dto: DataFreshnessDto?): DataFreshnessInfo? {
+        if (dto == null) return null
+        return DataFreshnessInfo(
+            mode = dto.mode ?: "unknown",
+            state = dto.state ?: "unknown",
+            freshnessStatus = dto.freshnessStatus ?: "unknown",
+            isStale = dto.isStale ?: false,
+            ageDays = dto.ageDays,
+            failureReason = dto.failureReason
+        )
+    }
 
     fun mapRisk(dto: RiskDto?): RiskData? {
         if (dto == null || dto.riskProbability == null) return null
         val prob = dto.riskProbability.coerceIn(0f, 100f)
         val level = dto.riskTier ?: dto.riskLevel ?: when {
-            prob < 25f -> "Low"
-            prob < 50f -> "Moderate"
-            prob < 75f -> "High"
-            else -> "Critical"
+            prob < 25f -> "Normal"
+            prob < 50f -> "Watch"
+            else -> "Action"
         }
         val history = dto.history?.mapNotNull { item ->
             if (item.timestamp != null && item.probability != null) {
@@ -32,8 +39,16 @@ object MarketMappers {
             probability = prob,
             category = level,
             explanation = dto.explanation,
-            asOfTimestamp = dto.timestamp ?: timeFormat.format(Date()),
-            threshold = dto.riskThreshold?.coerceIn(0f, 100f) ?: 50f,
+            asOfTimestamp = dto.timestamp ?: dto.dataAsOf ?: "Unavailable",
+            threshold = (dto.riskWatchThreshold ?: dto.riskThreshold)?.coerceIn(0f, 100f) ?: 50f,
+            actionThreshold = dto.riskActionThreshold?.coerceIn(0f, 100f),
+            actionConfirmed = dto.riskActionConfirmed ?: false,
+            sequenceLength = dto.sequenceLength ?: 20,
+            actionPersistenceSessions = dto.actionPersistenceSessions ?: 2,
+            modelVersion = dto.modelVersion,
+            dataFreshness = mapFreshness(dto.dataFreshness),
+            calibrationStatus = dto.calibrationStatus,
+            evaluationStatus = dto.evaluationStatus,
             history = history,
             aiExplanation = dto.aiExplanation,
             aiExplanationStatus = dto.aiExplanationStatus,
@@ -52,8 +67,11 @@ object MarketMappers {
             regime = dto.regime,
             confidence = dto.confidence,
             description = dto.description,
-            asOfTimestamp = dto.timestamp ?: timeFormat.format(Date()),
-            probabilities = normalizedProbs
+            asOfTimestamp = dto.timestamp ?: dto.dataAsOf ?: "Unavailable",
+            probabilities = normalizedProbs,
+            transitionProbabilities = dto.transitionProbabilities.orEmpty(),
+            modelVersion = dto.modelVersion,
+            dataFreshness = mapFreshness(dto.dataFreshness)
         )
     }
 
@@ -64,11 +82,13 @@ object MarketMappers {
                 MarketAsset(
                     id = item.id,
                     name = item.name,
-                    symbol = item.symbol ?: item.id.uppercase(),
+                    symbol = item.symbol ?: item.id.uppercase(Locale.US),
                     price = item.price,
                     changePercent = item.changePct ?: 0.0,
                     trend = item.trend ?: if ((item.changePct ?: 0.0) >= 0) "up" else "down",
-                    category = item.category ?: "Indices"
+                    category = item.category ?: "Indices",
+                    asOfDate = item.asOf ?: dto.dataAsOf ?: dto.timestamp,
+                    isStale = item.isStale ?: (dto.dataFreshness?.isStale ?: false)
                 )
             } else null
         }
@@ -98,7 +118,10 @@ object MarketMappers {
                     ?.let { "Current weights use a 60/20/20 benchmark assumption, not your actual holdings." }
             ).joinToString(" ").takeIf { it.isNotBlank() },
             riskExposure = dto.riskExposure,
-            asOfTimestamp = dto.timestamp ?: timeFormat.format(Date())
+            asOfTimestamp = dto.timestamp ?: dto.dataAsOf ?: "Unavailable",
+            modelVersion = dto.modelVersion,
+            dataFreshness = mapFreshness(dto.dataFreshness),
+            currentAllocationSource = dto.currentAllocationSource
         )
     }
 
@@ -138,7 +161,7 @@ object MarketMappers {
                                 "$modelName test $metricName",
                                 String.format(Locale.US, "%.3f", it),
                                 "",
-                                "Chronological unseen test-period model comparison"
+                                "Post-hoc historical test-period model comparison"
                             )
                         )
                     }
@@ -163,7 +186,10 @@ object MarketMappers {
             riskMetrics = metrics,
             regimeSegments = regimeSegments,
             insights = dto.insights,
-            asOfTimestamp = dto.timestamp ?: timeFormat.format(Date())
+            asOfTimestamp = dto.dataAsOf ?: dto.timestamp,
+            benchmarkName = dto.benchmarkName ?: "Fixed 60/20/20",
+            evaluationStatus = dto.evaluationStatus,
+            modelVersion = dto.modelVersion
         )
     }
 
@@ -199,20 +225,40 @@ object MarketMappers {
             volatilityPct = (annualizedVolatility ?: 0.0) * 100.0
         )
         val ranges = dto.dateRanges
+        val watchThreshold = dto.lstm?.watchThreshold ?: dto.lstm?.decisionThreshold ?: 0.1902
+        val actionThreshold = dto.lstm?.actionThreshold ?: watchThreshold
+        val calibrationBins = dto.calibration?.bins.orEmpty().mapNotNull { bin ->
+            val pred = bin.meanPredictedScore ?: return@mapNotNull null
+            val obs = bin.observedEventRate ?: return@mapNotNull null
+            CalibrationBin(pred, obs)
+        }
+        val lstmBrier = dto.calibration?.brierScore
+            ?: dto.modelComparison?.get("LSTM")?.test?.brierScore
+
         return ModelPerformanceData(
-            modelVersion = dto.modelVersion ?: "1.1.0",
+            modelVersion = dto.modelVersion ?: "1.2.0",
             architecture = dto.lstm?.architecture ?: "LSTM -> Dropout -> Dense(16) -> Sigmoid",
-            sequenceLength = dto.lstm?.sequenceLength ?: 60,
-            decisionThresholdPct = (dto.lstm?.decisionThreshold ?: 0.4348) * 100.0,
+            sequenceLength = dto.lstm?.sequenceLength ?: 20,
+            decisionThresholdPct = watchThreshold * 100.0,
+            actionThresholdPct = actionThreshold * 100.0,
+            actionPersistenceSessions = dto.lstm?.actionPersistenceSessions ?: 2,
             featureCount = dto.features?.size ?: 0,
-            trainRange = "${ranges?.trainStart ?: "2007-12-11"} to ${ranges?.trainEnd ?: "2021-02-10"}",
-            validationRange = "${ranges?.validationStart ?: "2021-02-25"} to ${ranges?.validationEnd ?: "2023-12-18"}",
-            testRange = "${ranges?.testStart ?: "2024-01-03"} to ${ranges?.testEnd ?: "2026-11-12"}",
+            trainRange = "${ranges?.trainStart ?: "1990-11-01"} to ${ranges?.trainEnd ?: "2016-02-08"}",
+            validationRange = "${ranges?.validationStart ?: "2016-02-23"} to ${ranges?.validationEnd ?: "2021-06-23"}",
+            testRange = "${ranges?.testStart ?: "2021-07-08"} to ${ranges?.testEnd ?: "2026-11-12"}",
             modelComparisons = comparisons,
             strategyBacktest = dto.backtest?.strategy?.toSummary("MarketMind Policy"),
             benchmarkBacktest = dto.backtest?.benchmark?.toSummary("Fixed 60/20/20"),
             hmmStates = hmmStates,
-            warnings = dto.warnings.orEmpty()
+            warnings = dto.warnings.orEmpty(),
+            calibrationBins = calibrationBins,
+            calibrationBrierScore = lstmBrier,
+            isCalibrated = dto.calibration?.isCalibrated ?: false,
+            isIndependentOutOfSample = dto.evaluationProvenance?.isIndependentOutOfSample ?: false,
+            evaluationCaveat = dto.evaluationProvenance?.reason,
+            prospectiveStatus = dto.prospectiveEvaluation?.status,
+            prospectiveMaturedCount = dto.prospectiveEvaluation?.maturedObservations ?: 0,
+            prospectiveNote = dto.prospectiveEvaluation?.note
         )
     }
 
@@ -225,6 +271,8 @@ object MarketMappers {
             )
         }
         val localOnlyMap = dto.localOnlyAsOf.orEmpty()
+        val assetAsOfMap = dto.assetAsOf.orEmpty()
+        val staleLocalSet = dto.staleLocalOnlyAssets.orEmpty().toSet()
         val localSet = dto.localOnlyAssets.orEmpty().ifEmpty {
             listOf("gilt_fund", "nse_gsec_10y")
         }
@@ -246,27 +294,29 @@ object MarketMappers {
             "gilt_fund" to "Gilt Fund NAV",
             "nse_gsec_10y" to "NSE 10Y G-Sec"
         )
-        val modelAsOf = dto.modelAsOf ?: dto.providerAsOf ?: "Recent"
+        val modelAsOf = dto.modelAsOf ?: dto.providerAsOf ?: "Unavailable"
+        val isGlobalStale = dto.isStale ?: false
         val items = buildList {
             liveSet.forEach { asset ->
+                val date = assetAsOfMap[asset] ?: dto.providerAsOf ?: modelAsOf
                 add(
                     TelemetrySourceItem(
                         id = asset,
                         label = labelMap[asset] ?: asset.uppercase(Locale.US),
                         sourceType = if (asset in laggedForeign) "Live (1D Lag)" else "Live Yahoo",
-                        asOfDate = dto.providerAsOf ?: modelAsOf,
-                        isHealthy = dto.state.equals("ready", ignoreCase = true) || dto.mode == "local"
+                        asOfDate = date,
+                        isHealthy = !isGlobalStale && (dto.state.equals("ready", ignoreCase = true) || dto.mode == "local")
                     )
                 )
             }
-            localSet.forEach { asset ->
+            localSet.filterNot { it in liveSet }.forEach { asset ->
                 add(
                     TelemetrySourceItem(
                         id = asset,
                         label = labelMap[asset] ?: asset.uppercase(Locale.US),
                         sourceType = "Local CSV",
-                        asOfDate = localOnlyMap[asset] ?: modelAsOf,
-                        isHealthy = true
+                        asOfDate = localOnlyMap[asset] ?: assetAsOfMap[asset] ?: modelAsOf,
+                        isHealthy = asset !in staleLocalSet
                     )
                 )
             }
@@ -275,11 +325,16 @@ object MarketMappers {
             mode = dto.mode ?: "live",
             provider = dto.provider ?: "Yahoo Finance daily bars",
             state = dto.state ?: "ready",
+            freshnessStatus = dto.freshnessStatus ?: (if (isGlobalStale) "stale" else "fresh"),
+            isStale = isGlobalStale,
+            ageDays = dto.ageDays,
+            failureReason = dto.failureReason,
             modelAsOf = modelAsOf,
             providerAsOf = dto.providerAsOf,
             persistence = dto.persistence ?: "in-memory only",
             refreshIntervalSeconds = dto.refreshIntervalSeconds ?: 900,
-            sources = items
+            sources = items,
+            modelVersion = dto.modelVersion
         )
     }
 }
