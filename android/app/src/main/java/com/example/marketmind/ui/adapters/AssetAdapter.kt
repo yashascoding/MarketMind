@@ -7,23 +7,34 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.example.marketmind.R
+import com.example.marketmind.data.repository.MockDataProvider
 import com.example.marketmind.databinding.ItemAssetCardBinding
 import com.example.marketmind.domain.model.MarketAsset
 import com.example.marketmind.ui.common.Formatters
+import com.example.marketmind.ui.common.HapticFeedbackUtil
+import com.example.marketmind.ui.common.MotionHelper
 
-class AssetAdapter : ListAdapter<MarketAsset, AssetAdapter.AssetViewHolder>(AssetDiffCallback()) {
+class AssetAdapter(
+    private val onAssetClick: (MarketAsset) -> Unit = {}
+) : ListAdapter<MarketAsset, AssetAdapter.AssetViewHolder>(AssetDiffCallback()) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): AssetViewHolder {
         val binding = ItemAssetCardBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-        return AssetViewHolder(binding)
+        return AssetViewHolder(binding, onAssetClick)
     }
 
     override fun onBindViewHolder(holder: AssetViewHolder, position: Int) {
         holder.bind(getItem(position))
     }
 
-    class AssetViewHolder(private val binding: ItemAssetCardBinding) :
-        RecyclerView.ViewHolder(binding.root) {
+    class AssetViewHolder(
+        private val binding: ItemAssetCardBinding,
+        private val onAssetClick: (MarketAsset) -> Unit
+    ) : RecyclerView.ViewHolder(binding.root) {
+
+        init {
+            MotionHelper.applyPressScale(binding.root)
+        }
 
         fun bind(item: MarketAsset) {
             val context = binding.root.context
@@ -42,16 +53,24 @@ class AssetAdapter : ListAdapter<MarketAsset, AssetAdapter.AssetViewHolder>(Asse
             binding.layoutChangePill.setBackgroundResource(pillBgRes)
             binding.ivTrend.setImageResource(iconRes)
             binding.ivTrend.setColorFilter(color)
+            binding.sparklineAsset.setSeries(
+                MockDataProvider.getMockSparkline(item.id, item.changePercent),
+                color,
+                animate = true
+            )
+
+            binding.root.setOnClickListener {
+                HapticFeedbackUtil.performClickFeedback(it)
+                onAssetClick(item)
+            }
         }
     }
 
     private class AssetDiffCallback : DiffUtil.ItemCallback<MarketAsset>() {
-        override fun areItemsTheSame(oldItem: MarketAsset, newItem: MarketAsset): Boolean {
-            return oldItem.id == newItem.id
-        }
+        override fun areItemsTheSame(oldItem: MarketAsset, newItem: MarketAsset): Boolean =
+            oldItem.id == newItem.id
 
-        override fun areContentsTheSame(oldItem: MarketAsset, newItem: MarketAsset): Boolean {
-            return oldItem == newItem
-        }
+        override fun areContentsTheSame(oldItem: MarketAsset, newItem: MarketAsset): Boolean =
+            oldItem == newItem
     }
 }

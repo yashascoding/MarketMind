@@ -24,6 +24,9 @@ class AnalyticsViewModel(application: Application) : AndroidViewModel(applicatio
     private val _selectedPeriod = MutableStateFlow("1M")
     val selectedPeriod: StateFlow<String> = _selectedPeriod.asStateFlow()
 
+    private val _selectedBenchmark = MutableStateFlow("Fixed 60/20/20")
+    val selectedBenchmark: StateFlow<String> = _selectedBenchmark.asStateFlow()
+
     private var refreshJob: Job? = null
     private var rawData: AnalyticsData? = null
 
@@ -38,18 +41,22 @@ class AnalyticsViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun selectPeriod(period: String) {
         _selectedPeriod.value = period
-        filterByPeriod(period)
+        applyFilters()
     }
 
-    private fun filterByPeriod(period: String) {
+    fun selectBenchmark(benchmark: String) {
+        _selectedBenchmark.value = benchmark
+        applyFilters()
+    }
+
+    private fun applyFilters() {
         val current = rawData ?: return
-        val filteredPoints = filterPointsByPeriod(current.performancePoints, period)
-        if (filteredPoints.isEmpty()) {
+        val periodFiltered = filterPointsByPeriod(current.performancePoints, _selectedPeriod.value)
+        if (periodFiltered.isEmpty()) {
             _analyticsState.value = UiState.Empty
             return
         }
-        val updatedData = current.copy(performancePoints = filteredPoints)
-        _analyticsState.value = UiState.Success(updatedData)
+        _analyticsState.value = UiState.Success(current.copy(performancePoints = periodFiltered))
     }
 
     private fun filterPointsByPeriod(points: List<PerformancePoint>, period: String): List<PerformancePoint> {
@@ -73,7 +80,8 @@ class AnalyticsViewModel(application: Application) : AndroidViewModel(applicatio
             repository.getAnalytics().collect { state ->
                 if (state is UiState.Success) {
                     rawData = state.data
-                    filterByPeriod(_selectedPeriod.value)
+                    _selectedBenchmark.value = state.data.benchmarkName
+                    applyFilters()
                 } else {
                     _analyticsState.value = state
                 }

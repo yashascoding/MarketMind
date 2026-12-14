@@ -38,7 +38,7 @@
     },
     {
       "file": "dxy.csv",
-      "rows": 5010,
+      "rows": 9404,
       "columns": [
         "date",
         "Adj Close",
@@ -69,7 +69,7 @@
       "duplicate_dates_removed": 0,
       "duplicate_records": 0,
       "isolated_reversal_prices_removed": 0,
-      "date_start": "2007-01-02",
+      "date_start": "1990-01-01",
       "date_end": "2026-11-27"
     },
     {
@@ -131,7 +131,7 @@
     },
     {
       "file": "gold.csv",
-      "rows": 5009,
+      "rows": 6587,
       "columns": [
         "date",
         "Adj Close",
@@ -162,7 +162,7 @@
       "duplicate_dates_removed": 0,
       "duplicate_records": 0,
       "isolated_reversal_prices_removed": 0,
-      "date_start": "2007-01-02",
+      "date_start": "2000-08-30",
       "date_end": "2026-11-27"
     },
     {
@@ -239,38 +239,38 @@
     },
     {
       "file": "nifty.csv",
-      "rows": 4709,
+      "rows": 8811,
       "columns": [
         "date",
-        "Adj Close",
-        "Close",
+        "Open",
         "High",
         "Low",
-        "Open",
+        "Close",
+        "Adj Close",
         "Volume"
       ],
       "dtypes": {
         "date": "datetime64[ns]",
-        "Adj Close": "float64",
-        "Close": "float64",
+        "Open": "float64",
         "High": "float64",
         "Low": "float64",
-        "Open": "float64",
+        "Close": "float64",
+        "Adj Close": "float64",
         "Volume": "float64"
       },
       "missing_by_column": {
         "date": 0,
-        "Adj Close": 0,
+        "Open": 1125,
+        "High": 1125,
+        "Low": 1125,
         "Close": 0,
-        "High": 0,
-        "Low": 0,
-        "Open": 0,
-        "Volume": 0
+        "Adj Close": 4102,
+        "Volume": 4102
       },
       "duplicate_dates_removed": 0,
       "duplicate_records": 0,
       "isolated_reversal_prices_removed": 0,
-      "date_start": "2007-09-17",
+      "date_start": "1990-07-03",
       "date_end": "2026-11-27"
     },
     {
@@ -341,7 +341,7 @@
     },
     {
       "file": "sp500.csv",
-      "rows": 5007,
+      "rows": 9294,
       "columns": [
         "date",
         "Adj Close",
@@ -372,12 +372,12 @@
       "duplicate_dates_removed": 0,
       "duplicate_records": 0,
       "isolated_reversal_prices_removed": 0,
-      "date_start": "2007-01-03",
+      "date_start": "1990-01-02",
       "date_end": "2026-11-25"
     },
     {
       "file": "tlt.csv",
-      "rows": 5007,
+      "rows": 6122,
       "columns": [
         "date",
         "Adj Close",
@@ -408,12 +408,12 @@
       "duplicate_dates_removed": 0,
       "duplicate_records": 0,
       "isolated_reversal_prices_removed": 0,
-      "date_start": "2007-01-03",
+      "date_start": "2002-07-30",
       "date_end": "2026-11-25"
     },
     {
       "file": "us_10y.csv",
-      "rows": 5006,
+      "rows": 9264,
       "columns": [
         "date",
         "Adj Close",
@@ -444,12 +444,12 @@
       "duplicate_dates_removed": 0,
       "duplicate_records": 0,
       "isolated_reversal_prices_removed": 0,
-      "date_start": "2007-01-03",
+      "date_start": "1990-01-02",
       "date_end": "2026-11-27"
     },
     {
       "file": "us_vix.csv",
-      "rows": 5011,
+      "rows": 9298,
       "columns": [
         "date",
         "Adj Close",
@@ -480,12 +480,12 @@
       "duplicate_dates_removed": 0,
       "duplicate_records": 0,
       "isolated_reversal_prices_removed": 0,
-      "date_start": "2007-01-03",
+      "date_start": "1990-01-02",
       "date_end": "2026-11-27"
     },
     {
       "file": "usdinr.csv",
-      "rows": 5161,
+      "rows": 5963,
       "columns": [
         "date",
         "Adj Close",
@@ -516,7 +516,7 @@
       "duplicate_dates_removed": 0,
       "duplicate_records": 0,
       "isolated_reversal_prices_removed": 0,
-      "date_start": "2007-01-01",
+      "date_start": "2003-12-01",
       "date_end": "2026-11-27"
     }
   ],
@@ -539,114 +539,114 @@
   },
   "alignment": {
     "method": "NIFTY trading dates are the master calendar. Other source prices are backward-as-of aligned for at most 7 calendar days; pre-inception, stale, and unavailable observations remain missing.",
-    "aligned_rows": 4709,
-    "date_start": "2007-09-17",
+    "aligned_rows": 8811,
+    "date_start": "1990-07-03",
     "date_end": "2026-11-27",
     "duplicate_dates": 0,
     "source_coverage": {
       "brent": {
         "file": "brent.csv",
-        "usable_nifty_dates": 4703,
-        "coverage_fraction": 0.998725844128265,
-        "first_aligned_date": "2007-09-17",
+        "usable_nifty_dates": 4743,
+        "coverage_fraction": 0.5383043922369765,
+        "first_aligned_date": "2007-07-30",
         "last_aligned_date": "2026-11-27"
       },
       "dxy": {
         "file": "dxy.csv",
-        "usable_nifty_dates": 4709,
+        "usable_nifty_dates": 8811,
         "coverage_fraction": 1.0,
-        "first_aligned_date": "2007-09-17",
+        "first_aligned_date": "1990-07-03",
         "last_aligned_date": "2026-11-27"
       },
       "gilt_etf": {
         "file": "gilt_etf.csv",
         "usable_nifty_dates": 1999,
-        "coverage_fraction": 0.4245062645997027,
+        "coverage_fraction": 0.22687549653841788,
         "first_aligned_date": "2018-05-11",
         "last_aligned_date": "2026-11-27"
       },
       "gilt_fund": {
         "file": "gilt_fund.csv",
-        "usable_nifty_dates": 2623,
-        "coverage_fraction": 0.5570184752601401,
-        "first_aligned_date": "2007-09-17",
+        "usable_nifty_dates": 2994,
+        "coverage_fraction": 0.3398025195778005,
+        "first_aligned_date": "2006-04-03",
         "last_aligned_date": "2018-06-08"
       },
       "gold": {
         "file": "gold.csv",
-        "usable_nifty_dates": 4709,
-        "coverage_fraction": 1.0,
-        "first_aligned_date": "2007-09-17",
+        "usable_nifty_dates": 6484,
+        "coverage_fraction": 0.7358983089320168,
+        "first_aligned_date": "2000-08-30",
         "last_aligned_date": "2026-11-27"
       },
       "goldbees": {
         "file": "goldbees.csv",
-        "usable_nifty_dates": 4392,
-        "coverage_fraction": 0.9326820981100021,
+        "usable_nifty_dates": 4395,
+        "coverage_fraction": 0.49880830779707186,
         "first_aligned_date": "2009-01-02",
         "last_aligned_date": "2026-11-27"
       },
       "india_vix": {
         "file": "india_vix.csv",
-        "usable_nifty_dates": 4593,
-        "coverage_fraction": 0.9753663198131238,
+        "usable_nifty_dates": 4598,
+        "coverage_fraction": 0.5218476903870163,
         "first_aligned_date": "2008-03-03",
         "last_aligned_date": "2026-11-27"
       },
       "nifty": {
         "file": "nifty.csv",
-        "usable_nifty_dates": 4709,
+        "usable_nifty_dates": 8811,
         "coverage_fraction": 1.0,
-        "first_aligned_date": "2007-09-17",
+        "first_aligned_date": "1990-07-03",
         "last_aligned_date": "2026-11-27"
       },
       "niftybees": {
         "file": "niftybees.csv",
-        "usable_nifty_dates": 4392,
-        "coverage_fraction": 0.9326820981100021,
+        "usable_nifty_dates": 4395,
+        "coverage_fraction": 0.49880830779707186,
         "first_aligned_date": "2009-01-02",
         "last_aligned_date": "2026-11-27"
       },
       "nse_gsec_10y": {
         "file": "nse_gsec_10y_clean_price.csv",
         "usable_nifty_dates": 2194,
-        "coverage_fraction": 0.4659163304310894,
+        "coverage_fraction": 0.24900692316422654,
         "first_aligned_date": "2018-01-02",
         "last_aligned_date": "2026-11-27"
       },
       "sp500": {
         "file": "sp500.csv",
-        "usable_nifty_dates": 4709,
+        "usable_nifty_dates": 8811,
         "coverage_fraction": 1.0,
-        "first_aligned_date": "2007-09-17",
+        "first_aligned_date": "1990-07-03",
         "last_aligned_date": "2026-11-27"
       },
       "tlt": {
         "file": "tlt.csv",
-        "usable_nifty_dates": 4709,
-        "coverage_fraction": 1.0,
-        "first_aligned_date": "2007-09-17",
+        "usable_nifty_dates": 6004,
+        "coverage_fraction": 0.6814209510838725,
+        "first_aligned_date": "2002-07-30",
         "last_aligned_date": "2026-11-27"
       },
       "us_10y": {
         "file": "us_10y.csv",
-        "usable_nifty_dates": 4709,
+        "usable_nifty_dates": 8811,
         "coverage_fraction": 1.0,
-        "first_aligned_date": "2007-09-17",
+        "first_aligned_date": "1990-07-03",
         "last_aligned_date": "2026-11-27"
       },
       "us_vix": {
         "file": "us_vix.csv",
-        "usable_nifty_dates": 4709,
+        "usable_nifty_dates": 8811,
         "coverage_fraction": 1.0,
-        "first_aligned_date": "2007-09-17",
+        "first_aligned_date": "1990-07-03",
         "last_aligned_date": "2026-11-27"
       },
       "usdinr": {
         "file": "usdinr.csv",
-        "usable_nifty_dates": 4698,
-        "coverage_fraction": 0.9976640475684859,
-        "first_aligned_date": "2007-09-17",
+        "usable_nifty_dates": 5657,
+        "coverage_fraction": 0.6420383611394848,
+        "first_aligned_date": "2003-12-01",
         "last_aligned_date": "2026-11-27"
       }
     },

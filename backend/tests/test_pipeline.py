@@ -25,14 +25,15 @@ class ActualDatasetPipelineTests(unittest.TestCase):
     def test_all_sources_use_the_full_nifty_calendar_without_fabricated_prices(self):
         self.assertEqual(list(self.prices.columns), list(ASSET_FILES))
         self.assertEqual(len(ASSET_FILES), 15)
-        self.assertGreater(len(self.prices), 4000)
+        self.assertGreater(len(self.prices), 8000)
+        self.assertEqual(self.prices.index.min().date().isoformat(), "1990-07-03")
         self.assertFalse(self.prices["nifty"].isna().any())
         self.assertTrue(self.prices["gilt_etf"].isna().any())
         self.assertTrue(self.prices["gilt_etf"].iloc[0:100].isna().all())
         self.assertFalse(self.prices.index.has_duplicates)
         self.assertEqual(
             sorted(set(self.prices.index.year)),
-            list(range(2007, 2027)),
+            list(range(1990, 2027)),
         )
 
     def test_every_dataset_contributes_features_and_forward_target_has_both_classes(self):
@@ -91,9 +92,16 @@ class AllocationTests(unittest.TestCase):
         self.assertEqual(weights, ALLOCATIONS["cautious"])
 
     def test_elevated_risk_overrides_calm_regime(self):
-        strategy, weights, _ = choose_allocation(0.7, 0.4, "Calm", 0.9)
+        strategy, weights, _ = choose_allocation(
+            0.7, 0.4, "Calm", 0.9, action_confirmed=True
+        )
         self.assertEqual(strategy, "defensive")
         self.assertEqual(weights, ALLOCATIONS["defensive"])
+
+    def test_single_watch_signal_uses_cautious_allocation(self):
+        strategy, weights, _ = choose_allocation(0.7, 0.4, "Calm", 0.9)
+        self.assertEqual(strategy, "cautious")
+        self.assertEqual(weights, ALLOCATIONS["cautious"])
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 import numpy as np
 import pandas as pd
@@ -179,14 +179,22 @@ def inspect_datasets(data_dir: Path = DATA_DIR) -> list[dict[str, Any]]:
     return records
 
 
-def load_aligned_prices(data_dir: Path = DATA_DIR) -> pd.DataFrame:
+def load_aligned_prices(
+    data_dir: Path = DATA_DIR,
+    source_frames: Mapping[str, pd.DataFrame] | None = None,
+) -> pd.DataFrame:
     """Align all source prices to the NIFTY calendar without extending stale quotes."""
     series: dict[str, pd.Series] = {}
     for asset, filename in ASSET_FILES.items():
-        path = data_dir / filename
-        if not path.is_file():
-            raise FileNotFoundError(f"Required source dataset is missing: {path}")
-        source = _read_market_csv(path)
+        if source_frames is not None:
+            source = source_frames.get(asset)
+            if source is None:
+                raise ValueError(f"In-memory source data is missing for {asset}.")
+        else:
+            path = data_dir / filename
+            if not path.is_file():
+                raise FileNotFoundError(f"Required source dataset is missing: {path}")
+            source = _read_market_csv(path)
         preferred = PRICE_COLUMNS.get(asset, "Close")
         if preferred not in source.columns:
             raise ValueError(f"{filename} must contain a {preferred!r} column")

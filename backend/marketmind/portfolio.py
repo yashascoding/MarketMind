@@ -15,8 +15,9 @@ def choose_allocation(
     risk_threshold: float | None,
     regime: str | None,
     regime_confidence: float | None,
+    action_confirmed: bool = False,
 ) -> tuple[str, dict[str, float], str]:
-    """Apply a transparent, bounded rule; uncertain signals default to cautious."""
+    """Apply a bounded two-level risk policy; uncertain signals default to cautious."""
     if (
         risk_probability is None
         or risk_threshold is None
@@ -28,11 +29,18 @@ def choose_allocation(
     elif regime_confidence < 0.55:
         strategy = "cautious"
         reason = "Regime confidence is low; the cautious allocation limits reliance on an uncertain state."
-    elif risk_probability >= risk_threshold:
+    elif action_confirmed:
         strategy = "defensive"
         reason = (
-            f"Elevated risk probability ({risk_probability:.1%}) meets or exceeds "
-            f"the validation-selected threshold ({risk_threshold:.1%})."
+            "The high-confidence risk signal persisted across consecutive sessions; "
+            "the defensive allocation is selected."
+        )
+    elif risk_probability >= risk_threshold:
+        strategy = "cautious"
+        reason = (
+            f"Risk-watch probability ({risk_probability:.1%}) meets or exceeds "
+            f"the watch threshold ({risk_threshold:.1%}); the cautious allocation "
+            "avoids a full defensive shift on a single alert."
         )
     elif regime.lower() == "bearish":
         strategy = "defensive"
@@ -40,12 +48,9 @@ def choose_allocation(
     elif regime.lower() == "volatile":
         strategy = "cautious"
         reason = "The HMM detects a volatile regime, so the cautious allocation is selected."
-    elif risk_probability >= risk_threshold * 0.7:
-        strategy = "cautious"
-        reason = "Risk is below its classification threshold but close enough to warrant caution."
     else:
         strategy = "normal"
-        reason = "Risk is below the validation-selected threshold and the detected regime is calm."
+        reason = "Risk is below the watch threshold and the detected regime is calm."
 
     weights = ALLOCATIONS[strategy].copy()
     if round(sum(weights.values()), 8) != 100.0:

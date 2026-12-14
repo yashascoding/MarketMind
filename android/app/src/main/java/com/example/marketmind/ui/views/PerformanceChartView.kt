@@ -1,12 +1,15 @@
 package com.example.marketmind.ui.views
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.*
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import androidx.core.content.ContextCompat
 import com.example.marketmind.R
+import com.example.marketmind.ui.common.MotionHelper
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -19,6 +22,9 @@ class PerformanceChartView @JvmOverloads constructor(
 ) : View(context, attrs, defStyleAttr) {
 
     private var points: List<PerformancePoint> = emptyList()
+    private var benchmarkLabel: String = "NIFTY 50 Benchmark"
+    private var revealProgress: Float = 1f
+    private var revealAnimator: ValueAnimator? = null
 
     private val portfolioPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -86,11 +92,27 @@ class PerformanceChartView @JvmOverloads constructor(
         tooltipBgPaint.color = ContextCompat.getColor(context, R.color.surface_elevated_dark)
     }
 
-    fun setData(data: List<PerformancePoint>?) {
+    fun setData(data: List<PerformancePoint>?, benchmarkName: String = "NIFTY 50 Benchmark", animate: Boolean = true) {
         points = data ?: emptyList()
+        benchmarkLabel = benchmarkName
         touchX = null
         selectedPoint = null
-        invalidate()
+        revealAnimator?.cancel()
+        if (animate && points.size >= 2 && MotionHelper.animationsEnabled(context)) {
+            revealProgress = 0f
+            revealAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 700
+                interpolator = DecelerateInterpolator(1.5f)
+                addUpdateListener {
+                    revealProgress = it.animatedValue as Float
+                    invalidate()
+                }
+                start()
+            }
+        } else {
+            revealProgress = 1f
+            invalidate()
+        }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -148,7 +170,7 @@ class PerformanceChartView @JvmOverloads constructor(
 
         legendDotPaint.color = ContextCompat.getColor(context, R.color.text_secondary_dark)
         canvas.drawCircle(paddingLeft + 160f, legendY - 6f, 7f, legendDotPaint)
-        canvas.drawText("NIFTY 50 Benchmark", paddingLeft + 174f, legendY, legendTextPaint)
+        canvas.drawText(benchmarkLabel, paddingLeft + 174f, legendY, legendTextPaint)
 
         if (points.isEmpty()) {
             val emptyMsg = context.getString(R.string.analytics_empty)
@@ -212,13 +234,16 @@ class PerformanceChartView @JvmOverloads constructor(
 
         val fillGradient = LinearGradient(
             0f, paddingTop, 0f, h - paddingBottom,
-            Color.parseColor("#333B82F6"), Color.TRANSPARENT, Shader.TileMode.CLAMP
+            Color.parseColor("#4000F2FE"), Color.TRANSPARENT, Shader.TileMode.CLAMP
         )
         fillPaint.shader = fillGradient
 
+        canvas.save()
+        canvas.clipRect(paddingLeft, 0f, paddingLeft + chartWidth * revealProgress, h)
         canvas.drawPath(pathFill, fillPaint)
         canvas.drawPath(pathBenchmark, benchmarkPaint)
         canvas.drawPath(pathPortfolio, portfolioPaint)
+        canvas.restore()
 
         // Draw X-Axis Date Labels
         val labelStep = (points.size / 4).coerceAtLeast(1)
@@ -257,5 +282,10 @@ class PerformanceChartView @JvmOverloads constructor(
                 canvas.drawText(tooltipStr, tooltipX, tooltipY + 8f, tooltipTextPaint)
             }
         }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        revealAnimator?.cancel()
     }
 }

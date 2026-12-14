@@ -23,6 +23,9 @@ class PortfolioViewModel(application: Application) : AndroidViewModel(applicatio
     private val _isRationaleExpanded = MutableStateFlow(false)
     val isRationaleExpanded: StateFlow<Boolean> = _isRationaleExpanded.asStateFlow()
 
+    private val _isCustomSimulation = MutableStateFlow(false)
+    val isCustomSimulation: StateFlow<Boolean> = _isCustomSimulation.asStateFlow()
+
     private var refreshJob: Job? = null
 
     init {
@@ -31,7 +34,18 @@ class PortfolioViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun refreshData() {
         if (refreshJob?.isActive == true) return
+        _isCustomSimulation.value = false
         loadData()
+    }
+
+    fun simulateHoldings(nifty50: Double, gold: Double, bonds: Double) {
+        refreshJob?.cancel()
+        _isCustomSimulation.value = true
+        refreshJob = viewModelScope.launch {
+            repository.simulatePortfolioRecommendation(nifty50, gold, bonds).collect { state ->
+                _portfolioState.value = state
+            }
+        }
     }
 
     fun toggleRationaleExpanded() {

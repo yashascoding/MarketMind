@@ -1,6 +1,5 @@
 package com.example.marketmind.data.repository
 
-import android.graphics.Color
 import com.example.marketmind.domain.model.*
 import com.example.marketmind.ui.views.PerformancePoint
 import com.example.marketmind.ui.views.RegimeSegment
@@ -43,7 +42,12 @@ object MockDataProvider {
             regime = "Volatile",
             confidence = 88.5f,
             description = "HMM multi-asset model classifies market in a Volatile regime due to macro rate expectations and earnings shifts.",
-            asOfTimestamp = timeFormat.format(Date())
+            asOfTimestamp = timeFormat.format(Date()),
+            probabilities = mapOf(
+                "Calm" to 8.5f,
+                "Volatile" to 88.5f,
+                "Bearish" to 3.0f
+            )
         )
     }
 
@@ -125,6 +129,114 @@ object MockDataProvider {
             regimeSegments = regimeSegments,
             insights = "Portfolio risk-adjusted performance remains strong with a Sharpe ratio of 1.85, outperforming the benchmark index by +4.8% while maintaining lower maximum drawdown.",
             asOfTimestamp = timeFormat.format(Date())
+        )
+    }
+
+    fun getMockSparkline(assetId: String, changePercent: Double): List<Float> {
+        val random = Random(assetId.hashCode().toLong())
+        var value = 100f
+        val drift = if (changePercent >= 0) 0.45f else -0.45f
+        return List(14) { index ->
+            if (index > 0) {
+                value += drift + (random.nextFloat() - 0.5f) * 1.6f
+            }
+            value
+        }
+    }
+
+    fun simulateCustomPortfolio(
+        nifty50: Double,
+        gold: Double,
+        bonds: Double,
+        regime: String = "Volatile"
+    ): PortfolioRecommendation {
+        val (strategy, target, reason) = when (regime.lowercase(Locale.ROOT)) {
+            "bearish" -> Triple(
+                "Defensive",
+                Triple(25f, 25f, 50f),
+                "HMM indicates a Bearish regime, shifting custom holdings toward Defensive weights (25/25/50)."
+            )
+            "calm" -> Triple(
+                "Normal",
+                Triple(60f, 20f, 20f),
+                "Calm regime supports standard risk-balanced Normal target weights (60/20/20)."
+            )
+            else -> Triple(
+                "Cautious",
+                Triple(40f, 25f, 35f),
+                "Volatile regime activates Cautious positioning (40/25/35) to cushion equity swings."
+            )
+        }
+        val items = listOf(
+            PortfolioAllocation("nifty50", "NIFTY 50", nifty50.toFloat(), target.first, target.first - nifty50.toFloat(), "#00F2FE"),
+            PortfolioAllocation("gold", "Gold (GoldBeES)", gold.toFloat(), target.second, target.second - gold.toFloat(), "#FFB703"),
+            PortfolioAllocation("bonds", "Indian gilt ETF", bonds.toFloat(), target.third, target.third - bonds.toFloat(), "#00F5A0")
+        )
+        return PortfolioRecommendation(
+            currentAllocations = items,
+            explanation = reason,
+            riskExposure = "$strategy allocation; simulated locally from user holdings.",
+            asOfTimestamp = timeFormat.format(Date())
+        )
+    }
+
+    fun getMockModelPerformance(): ModelPerformanceData {
+        return ModelPerformanceData(
+            modelVersion = "1.1.0",
+            architecture = "LSTM -> Dropout -> Dense(16, relu) -> Sigmoid",
+            sequenceLength = 60,
+            decisionThresholdPct = 43.48,
+            featureCount = 128,
+            trainRange = "2007-12-11 to 2021-02-10",
+            validationRange = "2021-02-25 to 2023-12-18",
+            testRange = "2024-01-03 to 2026-11-12",
+            modelComparisons = listOf(
+                ModelComparisonEntry("LSTM", 0.762, 0.123, 0.435, 0.192, 0.658, 0.160),
+                ModelComparisonEntry("Logistic Regression", 0.065, 0.065, 1.000, 0.123, 0.633, 0.929),
+                ModelComparisonEntry("Random Forest", 0.068, 0.065, 1.000, 0.123, 0.451, 0.114)
+            ),
+            strategyBacktest = BacktestStrategySummary("MarketMind Policy", 32.32, -8.84, 1.224, 8.47),
+            benchmarkBacktest = BacktestStrategySummary("Fixed 60/20/20", 33.89, -11.78, 1.076, 10.18),
+            hmmStates = listOf(
+                HmmStateSummary("Calm", 990, 9.84, 15.37, -2.17),
+                HmmStateSummary("Volatile", 1630, 15.66, 19.76, -10.91),
+                HmmStateSummary("Bearish", 652, 37.73, 36.93, -28.27)
+            ),
+            warnings = listOf(
+                "Research prototype; historical evaluation does not guarantee future returns.",
+                "Class-weighted sigmoid outputs represent uncalibrated elevated-risk scores.",
+                "Backtest models 10 bps one-way turnover; taxes and slippage are excluded."
+            )
+        )
+    }
+
+    fun getMockDataStatus(): DataStatusInfo {
+        val sources = listOf(
+            TelemetrySourceItem("nifty", "NIFTY 50", "Live Yahoo", "2026-12-03", true),
+            TelemetrySourceItem("niftybees", "NIFTY BeES", "Live Yahoo", "2026-12-03", true),
+            TelemetrySourceItem("india_vix", "India VIX", "Live Yahoo", "2026-12-03", true),
+            TelemetrySourceItem("goldbees", "GoldBeES ETF", "Live Yahoo", "2026-12-03", true),
+            TelemetrySourceItem("gilt_etf", "LTGILTBEES ETF", "Live Yahoo", "2026-12-03", true),
+            TelemetrySourceItem("sp500", "S&P 500", "Live (1D Lag)", "2026-12-02", true),
+            TelemetrySourceItem("us_vix", "US VIX", "Live (1D Lag)", "2026-12-02", true),
+            TelemetrySourceItem("us_10y", "US 10Y Yield", "Live (1D Lag)", "2026-12-02", true),
+            TelemetrySourceItem("tlt", "US 20Y Treasury (TLT)", "Live (1D Lag)", "2026-12-02", true),
+            TelemetrySourceItem("gold", "Gold Futures", "Live (1D Lag)", "2026-12-02", true),
+            TelemetrySourceItem("brent", "Brent Crude", "Live (1D Lag)", "2026-12-02", true),
+            TelemetrySourceItem("dxy", "US Dollar Index", "Live (1D Lag)", "2026-12-02", true),
+            TelemetrySourceItem("usdinr", "USD / INR", "Live (1D Lag)", "2026-12-02", true),
+            TelemetrySourceItem("gilt_fund", "Gilt Fund NAV", "Local CSV", "2026-11-28", true),
+            TelemetrySourceItem("nse_gsec_10y", "NSE 10Y G-Sec", "Local CSV", "2026-11-28", true)
+        )
+        return DataStatusInfo(
+            mode = "demo",
+            provider = "Sample Market Telemetry",
+            state = "ready",
+            modelAsOf = "2026-12-03",
+            providerAsOf = "2026-12-03",
+            persistence = "local sample provider",
+            refreshIntervalSeconds = 900,
+            sources = sources
         )
     }
 }
